@@ -1,0 +1,56 @@
+name: cpu-tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpu-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    env:
+      # The suite also blocks sockets itself; these make any Hugging Face library refuse downloads too.
+      HF_HUB_OFFLINE: "1"
+      HF_DATASETS_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      # PYTHONUTF8 deliberately NOT set: the CLI must work with each platform's default console encoding.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install (core + test extra only)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test]" -c constraints/cpu-test.txt
+
+      - name: Research libraries must not be installed in the CPU environment
+        run: python -c "import importlib.util, sys; heavy = [m for m in ('torch', 'transformers', 'vllm', 'datasets') if importlib.util.find_spec(m)]; print('heavy:', heavy); sys.exit(1 if heavy else 0)"
+
+      - name: Validate configuration
+        run: selfcorr validate
+
+      - name: Dry-run plan (test profile)
+        run: python -m selfcorr.run --dataset deepmath --mode test --dry-run
+
+      - name: Test suite (run 1)
+        run: python -m pytest -q -ra
+
+      - name: Test suite (run 2, repeatability)
+        run: python -m pytest -q -ra -p no:cacheprovider

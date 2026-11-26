@@ -1,0 +1,82 @@
+"""Collection-target arithmetic is recomputed exactly, not trusted."""
+
+from __future__ import annotations
+
+import pytest
+
+from selfcorr.config.registry import Registry
+from selfcorr.data.quotas import compute_allocations, ratio_fractions, validate_collection_targets
+from selfcorr.errors import ConfigError
+
+SPEC_TABLE = {
+    "successful_correction": {"train": 8000, "validation": 1000, "test": 1000},
+    "error_without_correction": {"train": 4000, "validation": 500, "test": 500},
+    "directly_correct": {"train": 2400, "validation": 300, "test": 300},
+    "unsuccessful_correction": {"train": 1600, "validation": 200, "test": 200},
+}
+
+
+def test_recomputed_allocation_matches_the_specified_table(registry):
+    report = registry.quota_report
+    assert report.allocations == SPEC_TABLE
+    assert report.per_experiment_total == 20000
+    assert (report.per_experiment_positive, report.per_experiment_negative) == (10000, 10000)
+    assert report.split_totals == {"train": 16000, "validation": 2000, "test": 2000}
+
+
+def test_cross_experiment_totals(registry):
+    assert registry.quota_report.aggregate == {
+        "candidate_questions": 350000,
+        "positive_traces": 70000,
+        "negative_traces": 70000,
+        "labelled_traces": 140000,
+        "layer_classifiers_per_extraction_position": 224,
+    }
+
+
+def test_classifier_count_follows_the_subject_models_layer_count(registry):
+    with pytest.raises(ConfigError, match="layer_classifiers_per_extraction_position = 224, but the targets imply 217"):
+        validate_collection_targets(registry.collection, num_layers=31)
+
+
+def test_ratios_must_sum_exactly_to_one():
+    with pytest.raises(ConfigError, match="sum to exactly 1"):
+        ratio_fractions({"train": 0.8, "validation": 0.1, "test": 0.15})
+    # Decimal ratios are handled exactly: 0.7 + 0.2 + 0.1 is not 1.0 in binary floating point, but is here.
+    assert compute_allocations({"x": 10}, {"train": 0.7, "validation": 0.2, "test": 0.1}) == {
+        "x": {"train": 7, "validation": 2, "test": 1}
+    }
+
+
+def test_split_names_are_fixed():
+    with pytest.raises(ConfigError, match="exactly"):
+        ratio_fractions({"train": 0.9, "validation": 0.1})
+    with pytest.raises(ConfigError, match="positive"):
+        ratio_fractions({"train": 1.0, "validation": 0.0, "test": 0.0})
+
+
+def test_fractional_trace_counts_are_rejected():
+    with pytest.raises(ConfigError, match="not a whole number"):
+        compute_allocations({"successful_correction": 10001}, {"train": 0.8, "validation": 0.1, "test": 0.1})
+
+
+def test_declared_table_must_match_recomputation(registry):
+    table = {cls: dict(row) for cls, row in registry.collection.split_allocations.items()}
+    table["successful_correction"]["train"] = 7999
+    altered = registry.collection.model_copy(update={"split_allocations": table})
+    with pytest.raises(ConfigError, match="split_allocations.successful_correction"):
+        validate_collection_targets(altered, num_layers=32)
+
+
+def test_declared_aggregate_must_match(registry):
+    expected = registry.collection.expected_aggregate.model_copy(update={"positive_traces": 69999})
+    altered = registry.collection.model_copy(update={"expected_aggregate": expected})
+    with pytest.raises(ConfigError, match="positive_traces = 69999"):
+        validate_collection_targets(altered, num_layers=32)
+
+
+def test_edited_targets_file_fails_to_load(config_copy, mutate_yaml):
+    path = config_copy / "experiments" / "collection_targets.yaml"
+    mutate_yaml(path, lambda d: d["class_targets"].update(directly_correct=3001))
+    with pytest.raises(ConfigError, match="directly_correct"):
+        Registry.load(config_copy)

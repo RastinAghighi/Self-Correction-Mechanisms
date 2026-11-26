@@ -1,0 +1,47 @@
+schema_version: 1
+id: deepseek_r1_distill_llama_8b
+display_name: DeepSeek-R1-Distill-Llama-8B
+role: subject
+hf_repo: deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+# Immutable Hub commit. Model and tokenizer files live in the same repo, so they share it.
+revision: "6a6f4aa4197940add57724a7707d069478df56b1"
+tokenizer_revision: "6a6f4aa4197940add57724a7707d069478df56b1"
+revision_verified_on: 2026-11-26
+random_init: false
+license: mit
+license_notes: >-
+  Hub card says MIT. The model is distilled from Llama-3.1-8B; whether Llama 3.1 Community License terms also
+  apply to redistribution of derived artifacts is unverified.
+architecture:
+  model_type: llama
+  num_hidden_layers: 32
+  hidden_size: 4096
+  intermediate_size: 14336
+  num_attention_heads: 32
+  num_key_value_heads: 8
+  vocab_size: 128256
+  max_position_embeddings: 131072
+architecture_verified: true
+architecture_source: "config.json at revision 6a6f4aa4 (fetched 2026-11-26): LlamaForCausalLM, rope_type llama3, torch_dtype bfloat16, tie_word_embeddings false"
+parameters: 8030261248
+precision: bf16
+generation_defaults:
+  # Upstream generation_config.json at the pinned revision: do_sample true, temperature 0.6, top_p 0.95.
+  temperature: 0.6
+  top_p: 0.95
+  top_k: 0
+  # Initial pilot cap. The operational cap is OPEN (docs/RESEARCH_DECISIONS.md, D-020).
+  max_new_tokens: 32768
+chat_template:
+  generation_suffix: "<｜Assistant｜><think>\n"
+  verified: true
+  source: "tokenizer_config.json chat_template at revision 6a6f4aa4 ends with {{'<｜Assistant｜><think>\\n'}} when add_generation_prompt"
+special_tokens:
+  bos: "<｜begin▁of▁sentence｜>"
+  eos: "<｜end▁of▁sentence｜>"
+  bos_token_id: 128000
+  eos_token_id: 128001
+notes:
+  - "tokenizer_config.json declares model_max_length 16384, below the 32768-token pilot cap and the 131072 position limit. This is a tokenizer default (used by truncation=True and length warnings), not a model limit. Never tokenize with truncation=True against the default limit; pass explicit limits."
+  - "Context (verified Stage 1B): max_position_embeddings 131072 with rope_scaling rope_type llama3 (factor 8, original 8192). The card sets max generation length 32768 for its evaluations, but its vLLM example uses --max-model-len 32768, which counts prompt plus output; with a 32768-token generation cap the serving limit must be at least max_prompt_tokens + 32768 (36864 with the current 4096 prompt budget). Enforced by the generation_context gate."
+  - "Whether <think> and </think> are single tokens and survive skip_special_tokens=True is unverified (tokenizer.json not downloaded in Stage 1)."

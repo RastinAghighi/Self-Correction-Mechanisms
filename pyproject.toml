@@ -1,0 +1,89 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "selfcorr"
+version = "0.1.0.dev0"
+description = "Infrastructure for discovering and steering representations of spontaneous self-correction in reasoning LLMs"
+readme = "README.md"
+requires-python = ">=3.11"
+# Project license is an OPEN decision (docs/RESEARCH_DECISIONS.md, D-030). No license field until it is chosen.
+authors = [{ name = "Self-Correction-Mechanisms contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Private :: Do Not Upload",
+]
+# Core = configuration, registries, data contracts, CLI. Deliberately tiny so the CPU test suite installs anywhere.
+# Exact candidate pins live in constraints/cpu-test.txt. They have NOT been executed yet (see docs/STAGE_01_REPORT.md).
+dependencies = [
+    "pydantic>=2.7,<3",
+    "PyYAML>=6.0.1,<7",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.2,<10",
+]
+# ---- Everything below is NOT installed or exercised in Stage 1. Bounds are candidates from the Stage 1 audit
+# ---- (docs/UPSTREAM_CODE_AUDIT.md). Each extra must be validated in the stage that first uses it.
+data = [
+    "datasets>=5.0,<6",
+    "huggingface_hub>=2.2,<3",
+]
+gpu = [
+    # vLLM 0.33.0 / 0.34.0 both pin torch==2.14.0 (PyPI metadata, checked 2026-11-26). Keep one torch for both
+    # generation and activation extraction so token replay runs under one numerical stack.
+    "torch==2.14.0",
+    "transformers>=5.16.1,<5.21",
+    "accelerate>=1.14,<2",
+    "safetensors>=0.6",
+]
+generation = [
+    "vllm==0.33.0",
+]
+annotation = [
+    "math-verify==0.9.0",
+]
+dedup = [
+    "datatrove>=0.10.1,<0.11",
+]
+probing = [
+    "numpy>=2.1",
+    "scipy>=1.14",
+    "scikit-learn>=1.8,<2",
+]
+optimization = [
+    "optuna>=5.0,<6",
+]
+storage = [
+    "numpy>=2.1",
+    "zarr>=3.1,<4",
+]
+visualization = [
+    "matplotlib>=3.9",
+]
+procedural = [
+    "reasoning-gym==0.1.25",
+]
+# EvalPlus is intentionally absent: generated code must only be executed inside an isolated sandbox image,
+# never in the research environment (docs/RESEARCH_DECISIONS.md, D-017).
+
+[project.scripts]
+selfcorr = "selfcorr.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/selfcorr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-markers -m \"not network\""
+markers = [
+    "network: needs internet access; deselected by default and blocked by tests/conftest.py otherwise",
+]
+filterwarnings = [
+    "error::DeprecationWarning:selfcorr.*",
+]
