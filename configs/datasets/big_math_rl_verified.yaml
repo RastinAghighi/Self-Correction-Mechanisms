@@ -19,6 +19,8 @@ source:
   # Hub API reports gated="auto": an HF account must accept the terms and send a token. Unauthenticated
   # datasets-server calls returned HTTP 401, so no rows were inspected.
   gated: true
+  data_files:
+    - {config: "default", split: train, pattern: "data/train-*.parquet", format: parquet}
   upstream_repositories: []
 fields:
   question: problem
@@ -31,6 +33,7 @@ fields:
   source: source
   row_id: null
   retained_metadata: []
+  difficulty_scale: "llama8b_solve_rate: fraction of Llama-3.1-8B attempts solved (higher = easier)"
 license:
   spdx: Apache-2.0
   claim_source: "Hub API cardData.license (card body not readable without authentication)"

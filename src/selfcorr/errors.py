@@ -35,6 +35,32 @@ class SafetyGateError(SelfCorrError):
     exit_code = 3
 
 
+class BudgetExceededError(SafetyGateError):
+    """A data operation would exceed its byte, row, file, disk or retry budget. Raised before the work happens."""
+
+
+class DataAccessError(SelfCorrError):
+    """Upstream data could not be accessed. Never replaced by synthetic data."""
+
+    exit_code = 5
+
+
+class AccessBlockedError(DataAccessError):
+    """Upstream access requires user action (gated terms, missing or invalid token)."""
+
+
+class UpstreamUnavailableError(DataAccessError):
+    """Upstream failed after the bounded retry budget (timeouts, rate limits, server errors, offline mode)."""
+
+
+class SourceRevisionError(DataAccessError):
+    """The pinned revision (or pinned package version) could not be resolved or does not match."""
+
+
+class DependencyUnavailableError(DataAccessError):
+    """An optional dependency needed for this operation is not installed or cannot be imported here."""
+
+
 class StageNotImplementedError(SelfCorrError, NotImplementedError):
     """A pipeline stage that has not been implemented yet was requested."""
 

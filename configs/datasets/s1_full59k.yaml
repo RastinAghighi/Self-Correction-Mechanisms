@@ -17,6 +17,8 @@ source:
   configs: [default]
   splits: [train]
   gated: false
+  data_files:
+    - {config: "default", split: train, pattern: "data/train-*.parquet", format: parquet}
   upstream_repositories:
     - url: https://github.com/simplescaling/s1
       commit: "77272c6e925d610257a50b520bad15330b513389"

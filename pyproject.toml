@@ -27,12 +27,20 @@ dependencies = [
 test = [
     "pytest>=8.2,<10",
 ]
-# ---- Everything below is NOT installed or exercised in Stage 1. Bounds are candidates from the Stage 1 audit
-# ---- (docs/UPSTREAM_CODE_AUDIT.md). Each extra must be validated in the stage that first uses it.
+# ---- Stage 2 dataset extras (installed and tested; exact versions in constraints/). None of them pulls in torch,
+# ---- transformers, vLLM or any GPU library.
+# Hub I/O (metadata, revision verification, bounded range reads, resumable snapshot downloads) uses the official
+# huggingface_hub client; Parquet is read with pyarrow (the engine `datasets` itself uses). `datasets` is not needed:
+# its streaming row limits do not bound network bytes (docs/STAGE_02_REPORT.md).
 data = [
-    "datasets>=5.0,<6",
     "huggingface_hub>=2.2,<3",
+    "pyarrow>=24",
 ]
+verify = [
+    "math-verify==0.9.0",
+]
+# ---- Everything below is NOT installed or exercised yet. Bounds are candidates from the Stage 1 audit
+# ---- (docs/UPSTREAM_CODE_AUDIT.md). Each extra must be validated in the stage that first uses it.
 gpu = [
     # vLLM 0.33.0 / 0.34.0 both pin torch==2.14.0 (PyPI metadata, checked 2026-11-26). Keep one torch for both
     # generation and activation extraction so token replay runs under one numerical stack.
@@ -86,4 +94,6 @@ markers = [
 ]
 filterwarnings = [
     "error::DeprecationWarning:selfcorr.*",
+    # Stage 2 regression guard: unclosed source files (leaked handles/connections) fail the suite.
+    "error::ResourceWarning",
 ]

@@ -19,6 +19,15 @@ source:
   revision_verified_on: 2026-11-26
   # OPEN: which generators, sizes, difficulty settings and seeds. Pilot and full runs refuse an empty list.
   generators: []
+  # Stage 2 validation-only generators: a provisional, bounded set of mathematical task families used to test the
+  # adapter (reproducibility, seed variation, official scoring). This is NOT the research task distribution (D-045).
+  validation_generators:
+    - {name: basic_arithmetic, size: 20, seed: 1}
+    - {name: gcd, size: 20, seed: 1}
+    - {name: fraction_simplification, size: 20, seed: 1}
+    - {name: simple_equations, size: 20, seed: 1}
+    - {name: polynomial_equations, size: 20, seed: 1}
+    - {name: prime_factorization, size: 20, seed: 1}
   base_seed: null
 fields:
   question: question
@@ -31,6 +40,7 @@ fields:
   source: null
   row_id: null
   retained_metadata: [metadata]
+  answer_kind: task_scorer
 license:
   spdx: Apache-2.0
   claim_source: "GitHub API license (Apache-2.0) and PyPI metadata"

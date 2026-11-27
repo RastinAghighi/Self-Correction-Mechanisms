@@ -18,6 +18,8 @@ source:
   # The only published split is named "train" although the data is an evaluation set.
   splits: [train]
   gated: false
+  data_files:
+    - {config: "default", split: train, pattern: "data/train-*.parquet", format: parquet}
   upstream_repositories:
     - url: https://github.com/eth-sri/matharena
       commit: "d98156fa67822629b7554faabeeea5682f4ad0ca"
@@ -33,6 +35,7 @@ fields:
   source: competition
   row_id: problem_idx
   retained_metadata: [source]
+  row_id_fields: [competition, problem_idx]
 license:
   spdx: CC-BY-NC-SA-4.0
   claim_source: "Hub cardData.license and card 'Licensing Information' at the pinned revision"

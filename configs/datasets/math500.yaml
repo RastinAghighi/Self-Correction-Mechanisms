@@ -17,6 +17,8 @@ source:
   configs: [default]
   splits: [test]
   gated: false
+  data_files:
+    - {config: "default", split: test, pattern: "test.jsonl", format: jsonl}
   upstream_repositories:
     - url: https://github.com/openai/prm800k
       commit: null
@@ -32,6 +34,7 @@ fields:
   source: null
   row_id: unique_id
   retained_metadata: []
+  difficulty_scale: "MATH level 1-5 (higher = harder)"
 license:
   spdx: null
   claim_source: "Hub card has no license field at the pinned revision"

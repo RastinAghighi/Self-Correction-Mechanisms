@@ -20,6 +20,9 @@ source:
   configs: [main]
   splits: [train, test]
   gated: false
+  data_files:
+    - {config: "main", split: train, pattern: "main/train-*.parquet", format: parquet}
+    - {config: "main", split: test, pattern: "main/test-*.parquet", format: parquet}
   upstream_repositories:
     - url: https://github.com/openai/grade-school-math
       commit: null

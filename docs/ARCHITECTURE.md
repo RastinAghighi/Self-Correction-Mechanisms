@@ -137,6 +137,31 @@ names). Writers refuse to overwrite existing files.
 `execute(plan)` enforces the gates and then calls each stage; in Stage 1 every stage after configuration validation
 raises `StageNotImplementedError` naming its roadmap stage.
 
+## Data layer (Stage 2)
+
+```
+src/selfcorr/data/
+  budget.py          DataBudget, ByteMeter (pre-authorizes every network range request), disk checks
+  access.py          HubSource (metered huggingface_hub reads, revision verification, bounded retries, error
+                     mapping, token scrubbing), SnapshotSource, FixtureSource
+  readers.py         Parquet footer layout + row-group reads (pyarrow), sequential-chunk JSONL/CSV readers
+  adapters.py        TableAdapter (config-driven) + 8 dataset-specific adapters; Draft objects
+  answers.py         Math-Verify worker process (per-item timeout, restart), answer classification
+  eligibility.py     accepted / rejected / quarantined / unsupported with reasons
+  standardize.py     Draft -> ProblemRecord v2 (protection, role, clearance from the registry)
+  store.py           data-root layout, atomic checksummed shards, checkpoints, SQLite work DB, status
+  pipeline.py        sample/full preparation with resume and reports
+  provision.py       full-download plan, authorization, snapshot_download, verification
+  dedup_interface.py candidates for Stage 3 (registry-derived protection)
+src/selfcorr/data_cli.py   `selfcorr dataset list|inspect|sample|validate|prepare|provision|status|report|parity`
+src/selfcorr/testing/dataset_fixtures.py   synthetic rows in every dataset's real schema
+```
+
+Access paths are explicit and never substituted: `--online` (bounded live reads), `--fixture DIR` (offline tests,
+records marked synthetic), a provisioned snapshot (`prepare`), or local generation (Reasoning Gym). New contracts:
+`ProblemRecord` v2 (migration from v1 registered) and `DatasetManifest` v1. Exit code 5 = upstream blocked or
+unavailable.
+
 ## Integrity rules added in Stage 1B
 
 * Record ids are bound to content: `ProblemRecord.problem_id` and `GenerationTrace.trace_id` must equal the ids

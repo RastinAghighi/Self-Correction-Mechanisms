@@ -37,7 +37,9 @@ class StageSpec:
 
 PIPELINE: tuple[StageSpec, ...] = (
     StageSpec("validate_configuration", "Load and cross-validate configuration; evaluate safety gates", 0, True),
-    StageSpec("load_problems", "Load problems through the dataset adapter and apply exclusions", 1, False),
+    # Datasets are prepared with `selfcorr dataset ...` (Stage 2). Research runs may only load problems that the
+    # Stage 3 global deduplication gate has cleared, so this stage stays unimplemented until that gate exists.
+    StageSpec("load_problems", "Load dedup-cleared problems prepared by `selfcorr dataset prepare`", 2, False),
     StageSpec("deduplicate", "Global deduplication with protected-evaluation precedence; assign groups", 2, False),
     StageSpec("generate_traces", "Sample reasoning traces and store exact token ids", 4, False),
     StageSpec("annotate_traces", "Judge intermediate errors/corrections; verify final answers", 4, False),

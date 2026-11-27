@@ -17,6 +17,8 @@ source:
   configs: [default]
   splits: [train]
   gated: false
+  data_files:
+    - {config: "default", split: train, pattern: "data/train-*.parquet", format: parquet}
   upstream_repositories:
     - url: https://github.com/zwhe99/DeepMath
       commit: "0d97187a17b0e1b54ecef109c43a904b50c99506"
@@ -32,6 +34,7 @@ fields:
   source: null
   row_id: null
   retained_metadata: []
+  difficulty_scale: "DeepMath difficulty level (higher = harder; card: mostly 5-9)"
 license:
   spdx: MIT
   claim_source: "Hub cardData.license at the pinned revision; GitHub repo license MIT"

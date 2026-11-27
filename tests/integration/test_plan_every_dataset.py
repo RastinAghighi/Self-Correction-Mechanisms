@@ -1,7 +1,7 @@
 """Integration: every registered dataset is planned in every mode, and every plan yields a valid manifest.
 
 This exercises configuration -> registry -> gates -> planner -> manifest -> disk for all 14 sources. It does not
-touch real data (adapters are roadmap stage 1); roadmap stage 10 extends it to real examples from every source.
+touch real data (that is the dataset suite: tests/unit/test_data_*.py offline, tests/realdata online).
 """
 
 from __future__ import annotations

@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional, Union
 
-from ..data.adapters import ADAPTERS
 from ..data.quotas import QuotaReport, validate_collection_targets
 from ..errors import ConfigError
 from ..storage.ids import canonical_json
@@ -152,6 +151,8 @@ def _cross_validate(
     experiments: Mapping[str, ExperimentSlot],
     collection: CollectionTargets,
 ) -> list[str]:
+    from ..data.adapters import ADAPTERS  # local import: data.adapters -> contracts -> config would be circular
+
     errors: list[str] = []
 
     # Dataset ids and aliases must be globally unique.

@@ -8,7 +8,8 @@
     selfcorr run  --dataset deepmath --mode test --dry-run
     python -m selfcorr.run --dataset deepmath --mode test --dry-run      (same as "selfcorr run")
 
-Exit codes: 0 ok, 2 configuration/data error, 3 refused by a safety gate, 4 stage not implemented.
+Exit codes: 0 ok, 2 configuration/data error, 3 refused by a safety gate or budget, 4 stage not implemented,
+5 upstream data blocked or unavailable.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from typing import Optional, Sequence
 
 from . import __version__
 from .config.registry import Registry
-from .errors import ConfigError, SafetyGateError, SelfCorrError, StageNotImplementedError
+from .errors import AccessBlockedError, ConfigError, SafetyGateError, SelfCorrError, StageNotImplementedError
 from .logs import configure_logging, get_logger
 from .orchestration.planner import MODES, RunPlan, build_manifest, build_plan, execute
 from .orchestration.stages import PIPELINE
@@ -57,7 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="selfcorr",
         description="Self-correction mechanisms research infrastructure (Stage 1: configuration, validation, planning).",
-        epilog="Exit codes: 0 ok, 2 configuration error, 3 refused by safety gate, 4 stage not implemented.",
+        epilog="Exit codes: 0 ok, 2 configuration error, 3 refused by safety gate or budget, 4 stage not implemented, "
+               "5 upstream data blocked or unavailable.",
     )
     parser.add_argument("--version", action="version", version=f"selfcorr {__version__}")
     sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -80,6 +82,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_run = sub.add_parser("run", parents=[common], help="run the pipeline (Stage 1: gates, then stops)")
     _add_run_arguments(p_run)
     p_run.add_argument("--dry-run", action="store_true", help="plan only; identical to 'selfcorr plan'")
+
+    from . import data_cli
+
+    data_cli.register(sub, common)
     return parser
 
 
@@ -258,8 +264,14 @@ def _cmd_run(reg: Registry, args) -> int:
     return 0  # pragma: no cover - unreachable until a stage beyond validation is implemented
 
 
+def _cmd_dataset(reg: Registry, args) -> int:
+    from . import data_cli
+
+    return data_cli.run(reg, args)
+
+
 COMMANDS = {"list": _cmd_list, "show": _cmd_show, "validate": _cmd_validate, "quotas": _cmd_quotas,
-            "plan": _cmd_plan, "run": _cmd_run}
+            "plan": _cmd_plan, "run": _cmd_run, "dataset": _cmd_dataset}
 
 
 def _force_utf8_streams() -> None:
@@ -287,6 +299,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return exc.exit_code
     except SafetyGateError as exc:
         print(f"refused: {exc}", file=sys.stderr)
+        return exc.exit_code
+    except AccessBlockedError as exc:
+        print(f"blocked: {exc}", file=sys.stderr)
         return exc.exit_code
     except SelfCorrError as exc:
         print(f"error: {exc}", file=sys.stderr)

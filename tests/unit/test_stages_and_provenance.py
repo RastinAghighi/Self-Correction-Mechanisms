@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from selfcorr.data.adapters import ADAPTERS, load_problems
+from selfcorr.data.adapters import ADAPTERS, get_adapter
 from selfcorr.errors import ConfigError, StageNotImplementedError
 from selfcorr.orchestration.provenance import environment_info, git_state, package_versions
 from selfcorr.orchestration.stages import PIPELINE, ROADMAP, get_stage, require_implemented
@@ -35,11 +35,13 @@ def test_stage_lookup_and_roadmap():
         get_stage("train_sae")
 
 
-def test_dataset_adapters_are_registered_but_not_implemented(registry):
-    assert not any(spec.implemented for spec in ADAPTERS.values())
+def test_every_dataset_has_an_implemented_adapter_of_its_source_kind(registry):
+    # Stage 2 replaced the Stage 1 'registered but not implemented' contract.
     for ds in registry.datasets.values():
-        with pytest.raises(StageNotImplementedError, match=ds.adapter):
-            load_problems(ds)
+        adapter = get_adapter(ds.adapter)
+        assert ADAPTERS[ds.adapter].implemented and adapter.source_kind == ds.source.kind, ds.id
+    with pytest.raises(ConfigError, match="unknown dataset adapter"):
+        get_adapter("hf_missing")
 
 
 def test_git_state_outside_a_repository(tmp_path):

@@ -79,20 +79,28 @@ def validate_collection_targets(targets: CollectionTargets, num_layers: int) -> 
     per_positive = sum(targets.class_targets[c] for c in targets.positive_classes if c in targets.class_targets)
     per_negative = per_total - per_positive
     n = targets.num_discovery_experiments
+    split_totals = {split: sum(row[split] for row in allocations.values()) for split in SPLITS}
     aggregate = {
         "candidate_questions": n * targets.initial_candidate_pool,
         "positive_traces": n * per_positive,
         "negative_traces": n * per_negative,
         "labelled_traces": n * per_total,
+        **{f"{split}_traces": n * split_totals[split] for split in SPLITS},
         "layer_classifiers_per_extraction_position": n * num_layers,
     }
+    sizes = targets.learning_curve_train_sizes
+    if sizes != sorted(set(sizes)):
+        errors.append(f"learning_curve_train_sizes {sizes} must be strictly increasing")
+    if sizes and sizes[-1] > split_totals["train"]:
+        errors.append(
+            f"learning_curve_train_sizes max {sizes[-1]} exceeds the per-experiment train split {split_totals['train']}"
+        )
     for key, value in targets.expected_aggregate.model_dump().items():
         if aggregate[key] != value:
             errors.append(f"expected_aggregate.{key} = {value}, but the targets imply {aggregate[key]}")
 
     if errors:
         raise ConfigError("collection targets are inconsistent: " + "; ".join(errors))
-    split_totals = {split: sum(row[split] for row in allocations.values()) for split in SPLITS}
     return QuotaReport(
         per_experiment_total=per_total,
         per_experiment_positive=per_positive,

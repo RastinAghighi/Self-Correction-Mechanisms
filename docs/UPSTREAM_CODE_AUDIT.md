@@ -48,6 +48,17 @@ unless something was actually run, and in Stage 1 nothing could be run (no Pytho
 4. **Math-Verify release ambiguity.** PyPI's latest is 0.9.0 (2026-01-10) and matches GitHub HEAD's `pyproject.toml`,
    but a git tag `1.0.0` exists at `5dd58dbce0d3` with no PyPI release. Pin the PyPI version.
 
+## Stage 2 dependency findings (installed and tested)
+
+| Package | Version | License | Finding |
+|---|---|---|---|
+| huggingface_hub | 2.4.0 | Apache-2.0 | `HfFileSystem.open(..., cache_type="none")` issues exact range requests; metering wraps `file.cache.fetcher` (patching `_fetch_range` afterwards has no effect). `block_size=0` yields an unseekable stream (unusable for Parquet). Errors: `GatedRepoError` needs a real `httpx2.Response`. Pulls httpx2, hf-xet; no ML frameworks. |
+| pyarrow | 26.0.1 | Apache-2.0 | Footer read = 64 KiB; column-projected row-group reads fetch only the selected column chunks (DeepMath: 184 KB for question+answer of 1,000 rows vs 20.9 MB for all columns). |
+| math-verify | 0.9.0 | Apache-2.0 | Default `fallback_mode="first_match"` returns the raw string for malformed input; use `no_fallback`. Parses integers, fractions, decimals, sets, tuples, matrices, ceilings, units and thousands separators; `(b^3/4, b)` parses as an open *interval*; `\left(\frac{b^3}{4}, b\right)`, `\mathbb{C}(t)` and `\text{ML}\perp\text{NK}` do not parse. Built-in timeout unusable on Windows at scale; a persistent worker process is used instead. |
+| reasoning-gym | 0.1.25 | Apache-2.0 | Imports every task family eagerly; `logic` imports `pycosat`, and `pycosat==0.6.6` is published only as source (no wheels), so installation fails on Windows without a C compiler. Package `__version__` reads `0.1.19`. API used: `create_dataset(name, size=, seed=, **config)`, entries `{question, answer, metadata}`, `dataset.score_answer(answer, entry)`. |
+| evalplus | 0.3.1 | Apache-2.0 | **Not installed**: hard-requires transformers, openai, anthropic, google-generativeai. Its loader URL (`evalplus/data/utils.py:22`) is used for a bounded parity check instead. |
+| datasets | (not installed) | Apache-2.0 | Not needed; streaming row limits do not bound bytes, and Parquet access through pyarrow gives exact byte planning. |
+
 ## Per-component details
 
 ### Math-Verify (huggingface/Math-Verify)

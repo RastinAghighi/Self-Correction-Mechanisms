@@ -17,6 +17,8 @@ source:
   configs: [default]
   splits: [test]
   gated: false
+  data_files:
+    - {config: "default", split: test, pattern: "data/test-*.parquet", format: parquet}
   upstream_repositories:
     - url: https://github.com/evalplus/evalplus
       # Release v0.3.1 tag commit; it grades against HumanEval+ data v0.1.10.
@@ -33,6 +35,7 @@ fields:
   source: null
   row_id: task_id
   retained_metadata: [entry_point, test]
+  answer_kind: unit_tests
 license:
   spdx: Apache-2.0
   claim_source: "Hub cardData.license at the pinned revision; GitHub repo Apache-2.0"
@@ -56,4 +59,13 @@ transformations:
 known_issues:
   - "Generated code is untrusted. It must never run on the shared research host (D-017)."
   - "The previous repository found the HF port's HumanEval/32 test unsuitable for a naive runner; EvalPlus special-cases find_zero."
+parity_reference:
+  url: https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz
+  format: jsonl.gz
+  key_field: task_id
+  compare_fields: [prompt, entry_point, canonical_solution]
+  max_bytes: 2000000
+  # Verified Stage 2 (dataset parity): all 164 tasks identical in prompt, entry_point, canonical_solution.
+  sha256: "272720b90ac375502c8ed23cd791c2a93dfb22a911641a494da74a426c09f101"
+  provenance: "URL built by evalplus 0.3.1 get_dataset_metadata (evalplus/data/utils.py:22) for HumanEvalPlus v0.1.10"
 unresolved: []

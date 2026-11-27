@@ -47,13 +47,29 @@ answer may still be wrong because of a different error.
 | D-010 | Steering/reasoning evaluation sets: GSM8K, MATH-500, MathArena final-answer comps, LEMMA, HumanEval+. | LOCKED (selection) | Role `steering_eval`, protected. |
 | D-012 | Omni-MATH as the external classifier evaluation set. | SELECTED_PENDING_VALIDATION (provisional) | Role `classifier_eval`. Validation: overlap audit against all discovery pools (s1 overlap already verified, see dataset audit) and Math-Verify coverage of its answer formats. |
 | D-007 | Omni-MATH never participates in classifier training or hyperparameter selection. | LOCKED | Dataset config flags; `check_probe_training_data`; protected datasets refused by discovery runs. |
-| D-004 | Initial candidate pool 50,000 questions per experiment where feasible; expandable based on correction yield. | LOCKED | `collection_targets.yaml`. Feasibility flag: DeepScaleR Difficulty has 40,308 problems. |
-| D-005 | Per experiment: 10,000 successful corrections, 5,000 errors without correction, 3,000 directly correct, 2,000 unsuccessful corrections (20,000 selected). Across seven: 350,000 candidates, 70,000 positive, 70,000 negative, 140,000 labelled, 224 layer classifiers per extraction position. | LOCKED | `selfcorr.data.quotas` recomputes every number and the 224 from the subject model's layer count. |
+| D-004 | Initial candidate pool 5,000 questions per experiment (revised from 50,000 on 2026-11-26, D-066); expandable based on correction yield. | LOCKED | `collection_targets.yaml` (`initial_candidate_pool`, `candidate_pool_expandable`). DeepScaleR Difficulty (40,308) now meets it; an expanded pool above a source's size is still flagged by the `candidate_pool` gate. |
+| D-005 | Per experiment: 1,000 successful corrections, 500 errors without correction, 300 directly correct, 200 unsuccessful corrections (2,000 selected; split 1,600/200/200). Across seven: 35,000 candidates, 7,000 positive, 7,000 negative, 14,000 selected, 11,200 train / 1,400 validation / 1,400 test, 224 layer classifiers per extraction position. Revised 2026-11-26 from 10,000/5,000/3,000/2,000 (D-066). | LOCKED | `selfcorr.data.quotas` recomputes every number (including split totals) and the 224 from the subject model's layer count. Quantities stay configurable in `collection_targets.yaml`. |
 | D-006 | Group-disjoint 80/10/10 train/validation/test split with the allocation table in `collection_targets.yaml`. Targets never justify breaking group isolation or fabricating labels. | LOCKED | Quota arithmetic; `ProblemRecord` requires a duplicate group for split members; `check_group_disjoint_splits`. |
 | D-032 | Preserve every generated trace, including unselected, uncertain and truncated traces. | LOCKED | `preserve_all_traces: true`; no deletion code exists. |
 | D-047 | Pilot uses about 200 questions per discovery dataset initially. | LOCKED | `pilot.yaml` `max_questions_per_dataset: 200`. |
 | D-045 | Reasoning Gym generator selection, configurations and seeds. | **OPEN** | `generators: []`; pilot/full gate `candidate_pool` fails. |
 | D-044 | s1 rows sourced from `KbsdJames/Omni-MATH` are excluded from discovery. | LOCKED (follows from D-007/D-013) | Required exclusion rule in `s1_full59k.yaml`. |
+
+### Dataset integration (Stage 2)
+
+| ID | Decision | Status | Enforcement / notes |
+|---|---|---|---|
+| D-057 | Eligibility of NuminaMath MCQ rows for the candidate pool. | **OPEN** | Accepted with flag `choice_answer`; nothing removed. |
+| D-058 | Proof-only problems (no final answer) in discovery pools. | **OPEN** | Labelled `unsupported: proof_only_no_final_answer`, kept for audit; not deleted. NuminaMath head sample: 55/100. |
+| D-059 | Acceptance policy for disjunctive / multiple-candidate reference answers ("f(x)=0 or f(x)=x", "2, 3, or 4", list answers). | **OPEN** | Quarantined `multiple_candidate_reference_answers`. |
+| D-060 | Use of model-generated reference answers (MathScaleQA GPT-3.5 completions; OpenMathReasoning majority votes). | **OPEN** | Flagged `model_generated_reference` / `reference_is_majority_vote`; ambiguous free-text answers quarantined. |
+| D-061 | Reasoning Gym validation-only generator set (basic_arithmetic, gcd, fraction_simplification, simple_equations, polynomial_equations, prime_factorization; size 20, seed 1). | SELECTED_PENDING_VALIDATION (provisional, tests only) | `validation_generators` in `reasoning_gym.yaml`. It is NOT the research distribution (D-045 stays OPEN). |
+| D-062 | Data access stack: `huggingface_hub` (metadata, revision checks, metered range reads, resumable `snapshot_download`) + `pyarrow`; `datasets` not used because its streaming row limits do not bound network bytes. Math-Verify 0.9.0 in a persistent worker process with per-item timeouts. | SELECTED_PENDING_VALIDATION | `data` / `verify` extras; validated on Windows/3.12 against 12 real datasets. |
+| D-063 | HumanEval+ prompts come from the pinned HF port `evalplus/humanevalplus`; EvalPlus itself is not installed (0.3.1 requires transformers, openai, anthropic, google-generativeai). | SELECTED_PENDING_VALIDATION | Parity with the official EvalPlus v0.1.10 release verified: 164/164 identical (`dataset parity`); asset SHA-256 pinned. Grading still needs a sandbox (D-017). |
+| D-064 | Bounded sampling never reads heavy reference-trace / test columns unless `--include-heavy-columns`; a column that is the question/answer/solution source is never skipped. | LOCKED (engineering) | Recorded as `skipped_columns`; trace counts reported as unknown, not zero. |
+| D-065 | Metadata-based protected-source quarantine (s1 `KbsdJames/Omni-MATH` tags) is a first filter only, never a substitute for global deduplication. | LOCKED | Discovery manifests are `not_cleared_pending_dedup`; no record can be `cleared` without a duplicate group and the Stage 3 gate. |
+| D-066 | Collection targets reduced tenfold (D-004, D-005) under the project time constraint; class proportions, 80/10/10 group-disjoint splits, positive-class definition and all safety mechanisms unchanged. Stage 2 reports record the earlier targets and are preserved as historical. | LOCKED | `collection_targets.yaml`; `tests/unit/test_quotas.py`. |
+| D-067 | Learning-curve probe training-set sizes per experiment: 100, 200, 400, 800, 1,200, 1,600 (largest = full train split). | PROVISIONAL | `collection_targets.yaml` `learning_curve_train_sizes`; validated strictly increasing and within the train split. |
 
 ### Deduplication and evaluation integrity
 
@@ -121,3 +137,4 @@ answer may still be wrong because of a different error.
 |---|---|
 | 2026-11-26 | Register created (Stage 1). Pins verified against the Hub API on this date. |
 | 2026-11-26 | Stage 1B: added D-055 (annotation context, OPEN) and D-056 (prompt budget); D-043 verified against the vLLM v0.33.0 tag; D-013 strengthened by the locked protected list and registry-derived record protection; DeepScaleR verified (source level) to include Omni-MATH. |
+| 2026-11-26 | Stage 2: added D-057..D-065 (dataset eligibility questions OPEN; data stack, EvalPlus parity, heavy-column and quarantine rules). |

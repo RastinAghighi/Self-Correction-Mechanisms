@@ -19,6 +19,8 @@ source:
   configs: [default]
   splits: [test]
   gated: false
+  data_files:
+    - {config: "default", split: test, pattern: "test.jsonl", format: jsonl}
   upstream_repositories:
     - url: https://github.com/KbsdJames/Omni-MATH
       commit: "23be225c8e268df51990f6c5c1448f34d3b56911"
@@ -34,6 +36,7 @@ fields:
   source: source
   row_id: null
   retained_metadata: []
+  difficulty_scale: "Omni-MATH difficulty 1-10 (higher = harder)"
 license:
   spdx: Apache-2.0
   claim_source: "Hub cardData.license at the pinned revision"

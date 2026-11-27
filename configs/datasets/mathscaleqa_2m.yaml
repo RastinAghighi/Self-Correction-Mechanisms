@@ -17,6 +17,8 @@ source:
   configs: [default]
   splits: [train]
   gated: false
+  data_files:
+    - {config: "default", split: train, pattern: "MathScaleQA-2M.jsonl", format: jsonl}
   upstream_repositories: []
 fields:
   question: prompt
@@ -54,5 +56,6 @@ known_issues:
   - "Reference answers are GPT-3.5 outputs, so Math-Verify 'correctness' measures agreement with GPT-3.5, not ground truth."
   - "The first row is the GSM8K train question about Natalia's clips: GSM8K-derived content is present. Protected-precedence dedup against GSM8K is mandatory."
   - "Third-party reproduction of MathScale (arXiv 2403.02884), not an official release."
+eligibility_flags: [model_generated_reference]
 unresolved:
   - "Reference-answer reliability policy for model-generated answers."

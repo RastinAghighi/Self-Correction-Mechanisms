@@ -8,13 +8,22 @@ A positive example contains a demonstrable reasoning error that is later success
 may still be wrong because of a different error. This project is not about predicting final-answer correctness,
 detecting reconsideration words, or forcing longer traces.
 
-## Status: Stage 1 (foundation)
+## Status: Stage 2 (dataset integration)
 
 Implemented: configuration registries (14 datasets, 5 models, 3 runtime profiles, 7 experiment slots, locked
 collection targets), validation, versioned data contracts for every artifact, stable ids, artifact path
-conventions, provenance, safety gates, structured logging, a planning CLI and a CPU test suite.
+conventions, provenance, safety gates, structured logging, a planning CLI and a CPU test suite (Stage 1); adapters
+for all 14 datasets, bounded metered sampling, Math-Verify answer validation, eligibility, resumable preparation,
+provisioning and the `selfcorr dataset` commands (Stage 2). 12 of 14 sources are validated on real samples;
+Big-Math (gated) and Reasoning Gym (platform) are blocked. See `docs/DATASET_VALIDATION_MATRIX.md`.
 
-**Not implemented:** data loading, deduplication, generation, annotation, activation extraction, probing,
+**Collection targets** (`configs/experiments/collection_targets.yaml`, D-004/D-005/D-066): per experiment 1,000
+successful corrections, 500 uncorrected errors, 300 directly correct and 200 unsuccessful corrections (2,000
+traces, 80/10/10 group-disjoint splits) from an expandable 5,000-question pool; across seven experiments 7,000
+positive / 7,000 negative (11,200 / 1,400 / 1,400 train / validation / test) and 224 layer probes. Provisional
+learning-curve sizes (D-067): 100, 200, 400, 800, 1,200, 1,600.
+
+**Not implemented:** global deduplication, generation, annotation, activation extraction, probing,
 steering, optimization and evaluation. Running them fails explicitly with the roadmap stage that will provide them.
 Pilot and full research execution is **not operational**. See `docs/IMPLEMENTATION_ROADMAP.md`.
 
@@ -41,6 +50,22 @@ python -m selfcorr.run --dataset deepmath --mode test                     # stop
 python -m selfcorr.run --dataset deepmath --mode pilot --authorize-pilot  # refused until gates pass (exit 3)
 python -m selfcorr.run --dataset deepmath --mode full --authorize-full slot_NN [--resume]
 ```
+
+Dataset integration (Stage 2; real data always outside the repository):
+
+```bash
+python -m pip install -e ".[test,data,verify]" -c constraints/cpu-test.txt    # + "procedural" on Linux
+export SELFCORR_DATA_ROOT=/path/outside/the/repo
+python -m selfcorr dataset list
+python -m selfcorr dataset inspect deepmath --online
+python -m selfcorr dataset sample deepmath --online --limit 100     # bounded, metered, standardized + report
+python -m selfcorr dataset validate deepmath
+python -m selfcorr dataset provision deepmath                       # plan only; --authorize-download to fetch
+python -m selfcorr dataset prepare deepmath --resume                # from a provisioned snapshot
+```
+
+See `docs/DATASET_PROVISIONING_GUIDE.md` and `docs/DATASET_ADAPTER_GUIDE.md`. On Windows machines with Application
+Control enabled, the `selfcorr.exe` launcher may be blocked; `python -m selfcorr` is equivalent.
 
 Pilot and full runs additionally require an experiment slot that owns the dataset (ownership is currently OPEN),
 persistent storage (`SELFCORR_ARTIFACT_ROOT` outside the checkout) and explicit resource budgets.

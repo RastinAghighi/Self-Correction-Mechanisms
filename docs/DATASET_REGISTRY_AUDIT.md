@@ -242,6 +242,24 @@ transformations; unresolved issues.
 * Qwen3-32B (judge) has `max_position_embeddings: 40960` with no rope scaling at its pinned revision: a 32,768-token
   trace plus instructions and output may not fit.
 
+## Stage 2 corrections and new observations (real bounded samples)
+
+These supersede the Stage 1 statements where they differ. All are sample observations (`limit 100`), not full
+statistics; details in `docs/DATASET_VALIDATION_MATRIX.md`.
+
+| Dataset | Stage 1 statement | Stage 2 observation |
+|---|---|---|
+| s1 Full59K | answer in `metadata` (Python literal) | Confirmed, but the key set varies by `source_type`, and **30-38 of 100 sampled rows have no reference answer** (NuminaMath-CoT-sourced rows have only `source`/`messages`; OlympicArena rows can have `answer: None`; some Omni-MATH-tagged rows have an empty answer). AGIEval rows use an integer `label`. Row groups range from ~32 MB to ~247 MB, dominated by `metadata`. |
+| DeepScaleR Difficulty | row id column `"Unnamed: 0"` | The CSV header of that column is the **empty string** (`"Unnamed: 0"` was pandas' display name); config corrected. No join with an upstream dataset is needed: `ground_truth` carries the answer. There is no source column, so Omni-MATH-derived rows cannot be identified from metadata (all rows flagged `upstream_contains_protected_source`). |
+| OpenMathReasoning | `solution: generated_solution` | `generated_solution` holds DeepSeek-R1 / QwQ-32B traces, not reference solutions; mapping corrected to `null`. Solution rows of one problem are **not adjacent** in the files (a head sample of 100 rows per split contains no repeat); exact-match filtering confirmed 2-3 rows for sampled problems. Grouping must therefore run over the whole dataset (implemented with a resumable SQLite stage). |
+| NuminaMath-1.5 | `proof` / `notfound` sentinels | Confirmed: 55/100 head rows are proofs (olympiad sources first); some answers are upstream-corrupted (e.g. `(,b,)=(k+2,k+1,k)`, a variable dropped). |
+| LEMMA | answer rule unverified | Every trajectory ends "The answer is: X"; 1-3% of rows have a corrupted duplicate tail ("...final answer is: 5.he answer is: 5") and are labelled missing rather than guessed. LEMMA publishes no separate error metadata or erroneous-prefix field; `output` is kept as a hidden reference. |
+| MathScaleQA-2M | answer inside completion | Answers are free-text sentences ("The answer is Weng earned $10 for babysitting yesterday."); 6/100 contain several numbers and are quarantined as ambiguous. |
+| MathArena | `row_id: problem_idx` | `problem_idx` restarts per competition; the row id is now `competition#problem_idx`. `source` is null for 130/139 rows; there is no date column (competition names carry the year). |
+| HumanEval+ | prompt parity unverified | **Verified:** all 164 tasks identical to EvalPlus's official v0.1.10 release (prompt, entry point, canonical solution); release SHA-256 `272720b90ac375502c8ed23cd791c2a93dfb22a911641a494da74a426c09f101` pinned. |
+| Big-Math-RL-Verified | gated | Still gated: file listing visible, data read returns HTTP 401 (`GatedRepoError`). Not accessed, terms not accepted. |
+| Reasoning Gym | API from docs | `reasoning-gym==0.1.25` cannot be installed on this Windows machine (`pycosat==0.6.6` is source-only, no compiler). The package's own `__version__` string says `0.1.19` although the distribution is 0.1.25. |
+
 ## Licensing and access (Stage 1B follow-up)
 
 "Research" = internal analysis; "commercial" = any commercial use; "modification" = deriving data (traces, labels);

@@ -17,6 +17,8 @@ source:
   configs: [default]
   splits: [train]
   gated: false
+  data_files:
+    - {config: "default", split: train, pattern: "data/train-*.parquet", format: parquet}
   upstream_repositories:
     - url: https://github.com/pzs19/LEMMA
       commit: "b7611235e4ec5392706a311a42b2305ff7ea4559"

@@ -48,7 +48,20 @@ def test_round_trip_through_json(factory):
     again = type(record).from_json(record.to_json())
     assert again == record
     assert load_record(record.to_dict()) == record
-    assert record.to_dict()["schema_version"] == 1
+    assert record.to_dict()["schema_version"] == type(record).current_schema()[1]
+
+
+def test_stage1_v1_problem_records_migrate_to_v2():
+    """A record written by Stage 1 (schema v1, no v2 fields) still loads, with clearance derived from protection."""
+    v2 = b.make_problem().to_dict()
+    v1 = {k: v for k, v in v2.items() if k not in {"dataset_role", "question_sha256", "answer_check", "eligibility",
+                                                   "generation_clearance", "source_reference"}}
+    v1["schema_version"] = 1
+    upgraded = load_record(v1)
+    assert isinstance(upgraded, ProblemRecord) and upgraded.schema_version == 2
+    assert upgraded.generation_clearance == "not_cleared" and upgraded.eligibility is None
+    protected_v1 = {**v1, "protected_evaluation": True}
+    assert load_record(protected_v1).generation_clearance == "protected_eval"
 
 
 def test_canonical_json_is_deterministic():

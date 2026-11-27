@@ -52,6 +52,15 @@ class UpstreamRepository(StrictModel):
     license: Optional[str] = None
 
 
+class DataFileSpec(StrictModel):
+    """Which repository files hold one (config, split). Patterns are fnmatch globs relative to the repo root."""
+
+    config: str
+    split: str
+    pattern: str = Field(min_length=1)
+    format: Literal["parquet", "jsonl", "csv"]
+
+
 class HuggingFaceSource(StrictModel):
     kind: Literal["huggingface"]
     repo_id: HubRepoId
@@ -61,6 +70,19 @@ class HuggingFaceSource(StrictModel):
     splits: list[str] = Field(min_length=1)
     gated: bool
     upstream_repositories: list[UpstreamRepository] = []
+    # Stage 2: explicit file layout per (config, split), verified against the pinned revision's file tree.
+    data_files: list[DataFileSpec] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _data_files_cover_splits(self) -> "HuggingFaceSource":
+        declared = {(d.config, d.split) for d in self.data_files}
+        unknown = sorted(k for k in declared if k[0] not in self.configs or k[1] not in self.splits)
+        if unknown:
+            raise ValueError(f"data_files name unregistered (config, split) pairs {unknown}")
+        missing = sorted({s for s in self.splits} - {d.split for d in self.data_files})
+        if missing:
+            raise ValueError(f"registered splits {missing} have no data_files entry")
+        return self
 
 
 class GeneratorSpec(StrictModel):
@@ -77,14 +99,18 @@ class ProceduralSource(StrictModel):
     code_repository: str
     code_revision: Hex40
     revision_verified_on: date
+    # Research distribution: OPEN (D-045). Pilot/full refuse an empty list.
     generators: list[GeneratorSpec] = []
+    # Bounded validation-only generators (Stage 2). Never a research distribution.
+    validation_generators: list[GeneratorSpec] = []
     base_seed: Optional[NonNegativeInt] = None
 
     @model_validator(mode="after")
     def _unique_generators(self) -> "ProceduralSource":
-        keys = [(g.name, g.seed) for g in self.generators]
-        if len(keys) != len(set(keys)):
-            raise ValueError("generator (name, seed) pairs must be unique")
+        for name, specs in (("generators", self.generators), ("validation_generators", self.validation_generators)):
+            keys = [(g.name, g.seed) for g in specs]
+            if len(keys) != len(set(keys)):
+                raise ValueError(f"{name}: (name, seed) pairs must be unique")
         return self
 
     @property
@@ -108,6 +134,33 @@ class FieldMap(StrictModel):
     source: Optional[str] = None
     row_id: Optional[str] = None
     retained_metadata: list[str] = []
+    # Stage 2 additions (all optional, defaults preserve Stage 1 behaviour).
+    row_id_fields: list[str] = []  # composite row id (joined with '#'); overrides row_id
+    difficulty_scale: Optional[str] = None  # what the difficulty number means and its direction
+    answer_kind: Literal["math", "choice", "task_scorer", "unit_tests"] = "math"
+    answer_kind_rules: list["AnswerKindRule"] = []  # first match wins; overrides answer_kind per row
+    answer_sentinels: dict[str, Literal["proof", "missing"]] = {}  # literal answer values that are not answers
+
+
+class AnswerKindRule(StrictModel):
+    field: str
+    values: list[str] = Field(min_length=1)
+    kind: Literal["math", "choice", "proof", "task_scorer", "unit_tests"]
+
+
+class ParityReference(StrictModel):
+    """An official upstream copy used to check the registered source (e.g. EvalPlus's own HumanEval+ release)."""
+
+    url: str
+    format: Literal["jsonl.gz"]
+    key_field: str
+    compare_fields: list[str] = Field(min_length=1)
+    max_bytes: PositiveInt
+    sha256: Optional[Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]] = None
+    provenance: str
+
+
+FieldMap.model_rebuild()  # resolve the forward reference to AnswerKindRule
 
 
 class LicenseInfo(StrictModel):
@@ -187,6 +240,9 @@ class DatasetConfig(StrictModel):
     transformations: list[str] = []
     known_issues: list[str] = []
     unresolved: list[str] = []
+    # Stage 2: flags attached to every record of this dataset (e.g. model_generated_reference).
+    eligibility_flags: list[Identifier] = []
+    parity_reference: Optional[ParityReference] = None
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "DatasetConfig":
@@ -444,6 +500,9 @@ class ExpectedAggregate(StrictModel):
     positive_traces: NonNegativeInt
     negative_traces: NonNegativeInt
     labelled_traces: NonNegativeInt
+    train_traces: NonNegativeInt
+    validation_traces: NonNegativeInt
+    test_traces: NonNegativeInt
     layer_classifiers_per_extraction_position: NonNegativeInt
 
 
@@ -459,5 +518,6 @@ class CollectionTargets(StrictModel):
     split_allocations: dict[TraceClassName, dict[SplitName, NonNegativeInt]]
     split_grouping: Literal["duplicate_group"]
     expected_aggregate: ExpectedAggregate
+    learning_curve_train_sizes: list[PositiveInt] = Field(min_length=1)  # PROVISIONAL (D-067)
     preserve_all_traces: Literal[True]
     protected_evaluation_datasets: list[Identifier] = Field(min_length=1)

@@ -59,6 +59,18 @@ python -m pytest -q -m network # bounded network checks (none in Stage 1)
 CI (`.github/workflows/cpu-tests.yml`): Ubuntu and Windows, Python 3.11 and 3.12; asserts torch/transformers/vLLM/
 datasets are not installed in the CPU environment; runs `selfcorr validate`, a dry run, and the suite twice.
 
+## Dataset tests (Stage 2)
+
+| Suite | How to run | Network | Data |
+|---|---|---|---|
+| Offline dataset tests (`tests/unit/test_data_*.py`, `test_reasoning_gym_library.py`) | default `python -m pytest` | blocked | synthetic fixtures written at test time in each dataset's real schema |
+| Real-data integration (`tests/realdata/`) | `python -m pytest -m network tests/realdata -rs` (HF offline vars unset) | allowed, bounded (200 MB budget per dataset) | actual upstream rows at the pinned revisions, into a temp dir outside the repo |
+
+Optional dependencies skip with an explicit reason: core-only environments skip Parquet, Math-Verify and
+huggingface_hub tests (CI `test` job); the CI `data-extras` job installs `.[test,data,verify]` (+ `procedural` on
+Linux, where Reasoning Gym's `pycosat` builds). Inaccessible resources are reported as `BLOCKED` skips, never as
+passes. Routine CI never needs Hugging Face availability or credentials.
+
 ## Execution status
 
 Stage 1 wrote the suite without executing it. Stage 1B executed it on Python 3.12.10 (Windows 11): initially 305

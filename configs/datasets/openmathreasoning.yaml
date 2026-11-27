@@ -17,18 +17,25 @@ source:
   configs: [default]
   splits: [cot, tir, genselect, additional_problems]
   gated: false
+  data_files:
+    - {config: "default", split: cot, pattern: "data/cot-*.parquet", format: parquet}
+    - {config: "default", split: tir, pattern: "data/tir-*.parquet", format: parquet}
+    - {config: "default", split: genselect, pattern: "data/genselect-*.parquet", format: parquet}
+    - {config: "default", split: additional_problems, pattern: "data/additional_problems-*.parquet", format: parquet}
   upstream_repositories: []
 fields:
   question: problem
   answer: expected_answer
   answer_extraction: null
-  solution: generated_solution
+  # generated_solution holds DeepSeek-R1 / QwQ-32B model traces, not reference solutions (Stage 2 correction).
+  solution: null
   reasoning_traces: [generated_solution]
   topic: problem_source
   difficulty: pass_rate_72b_tir
   source: problem_source
   row_id: null
   retained_metadata: [problem_type, generation_model, inference_mode, used_in_kaggle]
+  difficulty_scale: "pass_rate_72b_tir: Qwen2.5-Math-72B TIR pass rate over 32 attempts (higher = easier); 'n/a' when unavailable"
 license:
   spdx: CC-BY-4.0
   claim_source: "Hub cardData.license at the pinned revision"

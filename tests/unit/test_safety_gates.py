@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 
 import pytest
@@ -129,13 +130,17 @@ def test_gated_dataset_is_flagged(registry, repo_root):
 
 
 def test_small_pool_is_flagged_for_full_runs(assigned_registry, repo_root):
+    # DeepScaleR (40,308 rows) covers the 5,000-question pool; an expanded pool above its size must be flagged.
     plan = _plan(assigned_registry, repo_root, dataset="deepscaler", mode="full")
+    assert _status(plan, "candidate_pool") == "pass"
+    collection = assigned_registry.collection.model_copy(update={"initial_candidate_pool": 50000})
+    plan = _plan(dataclasses.replace(assigned_registry, collection=collection), repo_root, dataset="deepscaler", mode="full")
     assert _status(plan, "candidate_pool") == "warn"
 
 
 def test_test_mode_execution_stops_explicitly(registry, repo_root, tmp_path):
     plan = _plan(registry, repo_root, dataset="deepmath", mode="test", artifact_root=str(tmp_path))
-    with pytest.raises(StageNotImplementedError, match="roadmap stage 1"):
+    with pytest.raises(StageNotImplementedError, match="roadmap stage 2"):  # waits for the dedup gate
         execute(plan)
     assert list(tmp_path.iterdir()) == []  # nothing was written
 

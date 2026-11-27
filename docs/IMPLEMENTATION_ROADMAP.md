@@ -4,6 +4,10 @@ Stage 1 (this foundation) is complete when its CPU suite has passed twice; see `
 stage ends with a gate; do not start a stage whose predecessor's gate has not passed. Stage numbers match
 `selfcorr.orchestration.stages.ROADMAP`.
 
+Project stage numbering vs roadmap numbering: project "Stage 2" = roadmap stage 1 below (dataset adapters); its
+status is in `docs/STAGE_02_REPORT.md` (implemented; 12/14 sources validated on real samples; Big-Math gated and
+Reasoning Gym platform-blocked).
+
 | # | Stage | Deliverables | Gate |
 |---|---|---|---|
 | 1 | Real dataset adapters and bounded sample validation | Implement the 9 registered adapters; `network`-marked tests that fetch at most a few hundred rows per source at the pinned revision (single-file downloads where possible); apply exclusion rules; fill `unique_questions` where measurable; authenticated access to Big-Math; Reasoning Gym generator selection (D-045) | every source (incl. backup and evaluation) yields valid `ProblemRecord`s; field mappings confirmed against real rows; dataset audit updated |

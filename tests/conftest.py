@@ -48,6 +48,22 @@ def config_copy(tmp_path: Path) -> Path:
     return target
 
 
+@pytest.fixture(scope="session")
+def answer_verifier():
+    """One Math-Verify worker for the whole session (startup imports sympy). Skips if the 'verify' extra is absent."""
+    pytest.importorskip("math_verify", reason="answer-validation tests need the 'verify' extra")
+    from selfcorr.data.answers import AnswerVerifier
+
+    verifier = AnswerVerifier(timeout_s=10.0)
+    yield verifier
+    verifier.close()
+
+
+@pytest.fixture
+def needs_pyarrow():
+    pytest.importorskip("pyarrow", reason="Parquet fixtures need the 'data' extra")
+
+
 @pytest.fixture
 def mutate_yaml() -> Callable[[Path, Callable[[dict], None]], None]:
     def apply(path: Path, change: Callable[[dict], None]) -> None:
