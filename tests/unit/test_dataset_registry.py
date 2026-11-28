@@ -157,7 +157,7 @@ def test_every_dataset_uses_a_registered_adapter_of_the_right_kind(registry):
 
 def test_known_feasibility_and_access_issues_are_visible(registry):
     deepscaler = registry.datasets["deepscaler_difficulty"]
-    assert deepscaler.available_rows() == 40308 >= registry.collection.initial_candidate_pool
+    assert deepscaler.available_rows() == 40308 < registry.collection.initial_candidate_pool
     assert registry.datasets["big_math_rl_verified"].source.gated is True
     assert registry.datasets["openmathreasoning"].available_rows() == 306000  # unique problems, not solution rows
     assert registry.datasets["reasoning_gym"].available_rows() == 0  # generators are OPEN

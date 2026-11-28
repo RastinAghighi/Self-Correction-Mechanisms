@@ -22,7 +22,7 @@ from .contracts.problem import ProblemRecord
 from .errors import ConfigError, SchemaError
 from .data.budget import DataBudget, MiB, parse_size
 
-ACTIONS = ("list", "inspect", "sample", "validate", "prepare", "provision", "status", "report", "parity")
+ACTIONS = ("list", "inspect", "sample", "validate", "prepare", "prepare-all", "provision", "status", "report", "parity")
 
 
 def register(sub, common: argparse.ArgumentParser) -> None:
@@ -72,6 +72,15 @@ def register(sub, common: argparse.ArgumentParser) -> None:
     pm = p_prep.add_mutually_exclusive_group()
     pm.add_argument("--resume", action="store_true", help="continue an interrupted preparation")
     pm.add_argument("--refresh", action="store_true", help="supersede an existing preparation (renamed, not deleted)")
+
+    p_all = act.add_parser("prepare-all", parents=[common, root, budget],
+                           help="provision (if authorized) and fully prepare every dedup-scope dataset; resumable")
+    p_all.add_argument("--fixtures", help="directory with one fixture sub-directory per dataset (offline tests only)")
+    p_all.add_argument("--authorize-download", action="store_true", help="download snapshots that are missing")
+    p_all.add_argument("--max-total-download-gb", type=float, help="byte budget across all downloads")
+    p_all.add_argument("--only", help="comma-separated subset of dataset ids")
+    p_all.add_argument("--shard-size", type=int, default=5000)
+    p_all.add_argument("--answer-timeout", type=float, default=5.0)
 
     p_prov = act.add_parser("provision", parents=[common, root, budget], help="plan or perform a full download")
     p_prov.add_argument("dataset")
@@ -324,6 +333,78 @@ def _prepare(reg: Registry, args) -> int:
     return 0
 
 
+def _prepare_all(reg: Registry, args) -> int:
+    """One command for every dataset global dedup needs. Complete preparations are skipped, interrupted ones resume.
+    Exit 0 when every protected evaluation dataset is ready; blocked discovery datasets are reported, not fatal."""
+    from .data.access import FixtureSource, SnapshotSource
+    from .data.adapters import get_adapter
+    from .data.pipeline import PrepareRequest, prepare
+    from .data.provision import execute_provision, load_marker, plan_provision, snapshot_dir
+    from .data.store import PreparedDir
+    from .dedup.engine import load_dedup_config, scope_datasets
+    from .errors import SelfCorrError
+
+    root = _root(args)
+    cfg, _ = load_dedup_config()
+    discovery, protected = scope_datasets(reg, cfg)
+    wanted = protected + discovery
+    if args.only:
+        only = [reg.dataset(x).id for x in args.only.split(",")]
+        wanted = [d for d in wanted if d in only]
+    remaining = int(args.max_total_download_gb * 1024 ** 3) if args.max_total_download_gb else None
+    results: dict[str, dict] = {}
+    for ds_id in wanted:
+        ds = reg.datasets[ds_id]
+        try:
+            if ds.source.kind == "procedural":
+                results[ds_id] = {"status": "blocked", "reason": "procedural generator distribution OPEN (D-045)"}
+                continue
+            adapter = get_adapter(ds.adapter)
+            out = PreparedDir.for_run(root, ds.id, ds.source.revision, adapter.name, adapter.version, "full")
+            if out.manifest.is_file() and json.loads(out.manifest.read_text(encoding="utf-8")).get("status") == "complete":
+                results[ds_id] = {"status": "already_prepared", "path": str(out.path)}
+                continue
+            if args.fixtures:
+                fx = Path(args.fixtures) / ds_id
+                if not fx.is_dir():
+                    results[ds_id] = {"status": "blocked", "reason": f"no fixture directory {fx}"}
+                    continue
+                source = FixtureSource(fx)
+            else:
+                snap = snapshot_dir(root, ds)
+                if load_marker(snap) is None:
+                    if not args.authorize_download:
+                        results[ds_id] = {"status": "not_provisioned", "reason": "rerun with --authorize-download "
+                                          "--max-total-download-gb N"}
+                        continue
+                    budget = _budget(args)
+                    src = _hub_source(ds, budget)
+                    src.verify_revision()
+                    plan = plan_provision(ds, src, root)
+                    execute_provision(plan, authorize=True, max_download_bytes=remaining, budget=budget)
+                    if remaining is not None:
+                        remaining -= plan.total_bytes
+                source = SnapshotSource(snap, ds.source.repo_id, ds.source.revision)
+            req = PrepareRequest(dataset=ds.id, mode="full", strategy="head", limit_per_split=None,
+                                 resume=out.exists(), shard_size=args.shard_size)
+            verifier = _verifier(ds, args.answer_timeout)
+            try:
+                manifest = prepare(reg, req, source=source, data_root=root, budget=DataBudget(), verifier=verifier)
+            finally:
+                if verifier is not None:
+                    verifier.close()
+            results[ds_id] = {"status": "prepared", "records": sum(manifest.counts.values()), "counts": manifest.counts}
+        except SelfCorrError as exc:
+            gated = getattr(ds.source, "gated", False)
+            results[ds_id] = {"status": "blocked" if gated else "failed", "error": str(exc)[:500]}
+    ready = {"already_prepared", "prepared"}
+    protected_missing = [d for d in protected if d in results and results[d]["status"] not in ready]
+    failed = [d for d, r in results.items() if r["status"] == "failed"]
+    _print({"data_root": str(root), "datasets": results, "protected_missing": protected_missing, "failed": failed},
+           args.json)
+    return 0 if not protected_missing and not failed else 4
+
+
 def _provision(reg: Registry, args) -> int:
     from .data.provision import execute_provision, plan_provision
 
@@ -445,7 +526,7 @@ def _parity(reg: Registry, args) -> int:
 
 
 HANDLERS = {"list": _list, "inspect": _inspect, "sample": _sample, "validate": _validate, "prepare": _prepare,
-            "provision": _provision, "status": _status, "report": _report, "parity": _parity}
+            "prepare-all": _prepare_all, "provision": _provision, "status": _status, "report": _report, "parity": _parity}
 
 
 def run(reg: Registry, args) -> int:

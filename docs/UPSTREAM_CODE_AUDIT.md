@@ -98,6 +98,25 @@ unless something was actually run, and in Stage 1 nothing could be run (no Pytho
 7. **Limitations:** MinHash on short problems is noisy; thresholds are OPEN; it cannot find paraphrases.
 8. **Validation tests:** planted exact/near duplicates across two toy sources; protected-precedence (the discovery
    side is always the one removed); deterministic cluster ids across runs.
+9. **Stage 3 status (2026-11-28): USED as the default MinHash backend** (dependency, not vendored; Apache-2.0
+   license retained in the installed distribution; no NOTICE file upstream).
+   - **Pins:** `datatrove==0.10.1`, plus `regex` and `tokenizers`. The `datatrove.pipeline.dedup` package
+     imports both; they come from its heavy `processing` extra, which is otherwise not installed.
+   - **Steps:** `selfcorr.dedup.minhash.datatrove_candidates` runs the unmodified `MinhashDedupSignature` and
+     `MinhashDedupBuckets` steps directly, in order, without the executor. Signatures and buckets are written to
+     `*.partial` directories and renamed on completion, so an interrupted stage is redone and a finished one reused.
+   - **Settings changed for mathematics:**
+     - `TextNormConfig(norm_numbers=False, remove_punctuation=False, norm_unicode_diacritics=False)`: the defaults
+       map every number to `0` and delete `+ - = ^`.
+     - A `WordTokenizer` subclass for words, numbers and symbols replaces the spaCy English tokenizer.
+     - 3-grams instead of 5: short problems would otherwise have no shingles.
+     - `sha1` hashing instead of `xxhash`, to avoid another dependency.
+   - **Output handling:** `.dups` files list only consecutive equal signatures per bucket, so each colliding group
+     is expanded to all pairs (capped at 200 members).
+   - **Not used:** `MinhashDedupCluster` and `MinhashDedupFilter`. Candidates go to the equivalence judge instead of
+     being removed directly.
+   - **Native backend** (char-5, 128 permutations, 32 × 4, estimated-Jaccard check): kept for comparison.
+   - **Comparison:** `docs/DEDUP_RETRIEVAL_EVALUATION.md`.
 
 ### llm-decontaminator (lm-sys/llm-decontaminator)
 

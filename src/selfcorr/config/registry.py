@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional, Union
@@ -21,6 +23,8 @@ from .schema import (
 
 REQUIRED_PROFILES = ("test", "pilot", "full")
 COLLECTION_TARGETS_FILE = "collection_targets.yaml"
+# Supported alternative target sets live in configs/experiments/targets/<name>.yaml (e.g. "reduced", D-066).
+COLLECTION_TARGETS_ENV = "SELFCORR_COLLECTION_TARGETS"
 
 
 def normalize_key(key: str) -> str:
@@ -59,11 +63,15 @@ class Registry:
     collection: CollectionTargets
     quota_report: QuotaReport
     file_digests: Mapping[str, str] = field(default_factory=dict)
+    collection_targets_variant: str = "default"
 
     # -- loading ------------------------------------------------------------------------------------------------
 
     @classmethod
-    def load(cls, config_dir: Optional[Union[str, Path]] = None) -> "Registry":
+    def load(cls, config_dir: Optional[Union[str, Path]] = None,
+             collection_targets: Optional[str] = None) -> "Registry":
+        """``collection_targets`` (or $SELFCORR_COLLECTION_TARGETS) selects an alternative target set by name;
+        unset or "default" uses the active ``experiments/collection_targets.yaml``."""
         root = find_config_dir(config_dir)
         digests: dict[str, str] = {}
         datasets = _load_dir(root, "datasets", DatasetConfig, digests)
@@ -77,7 +85,13 @@ class Registry:
         )
         if unexpected:
             raise ConfigError(f"{exp_dir}: unexpected files {unexpected} (expected slot_NN.yaml and {COLLECTION_TARGETS_FILE})")
-        targets_path = exp_dir / COLLECTION_TARGETS_FILE
+        variant = collection_targets or os.environ.get(COLLECTION_TARGETS_ENV) or "default"
+        if variant == "default":
+            targets_path = exp_dir / COLLECTION_TARGETS_FILE
+        else:
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", variant):
+                raise ConfigError(f"invalid collection target set name {variant!r}")
+            targets_path = exp_dir / "targets" / f"{variant}.yaml"
         if not targets_path.is_file():
             raise ConfigError(f"missing {targets_path}")
         collection = parse_config(targets_path, CollectionTargets)
@@ -99,6 +113,7 @@ class Registry:
             collection=collection,
             quota_report=quota_report,
             file_digests=dict(sorted(digests.items())),
+            collection_targets_variant=variant,
         )
 
     # -- lookups ------------------------------------------------------------------------------------------------

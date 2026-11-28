@@ -182,10 +182,11 @@ def fixture_rows(dataset_id: str) -> dict[str, list[dict[str, Any]]]:
     return ROWS[dataset_id]
 
 
-def write_fixture(dataset_id: str, root: Path) -> Path:
-    """Write the fixture files for ``dataset_id`` under ``root`` and return ``root``."""
+def write_fixture(dataset_id: str, root: Path, extra: dict[str, list[dict[str, Any]]] | None = None) -> Path:
+    """Write the fixture files for ``dataset_id`` under ``root`` (plus ``extra`` rows per file) and return ``root``."""
     root = Path(root)
     for rel, rows in ROWS[dataset_id].items():
+        rows = rows + (extra or {}).get(rel, [])
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         if rel.endswith(".parquet"):
@@ -203,4 +204,53 @@ def write_fixture(dataset_id: str, root: Path) -> Path:
             path.write_text(buf.getvalue(), encoding="utf-8", newline="")
         else:  # pragma: no cover
             raise ValueError(rel)
+    return root
+
+
+# -- planted duplicates for global-dedup tests (Stage 3) -------------------------------------------------------------
+
+GARDEN = ("A rectangular garden is 12 meters long and 7 meters wide. A path of uniform width 1 meter is built "
+          "around the outside of the garden. {ask} the area of the path in square meters?")
+
+
+def _numina(problem: str, answer: str) -> dict[str, Any]:
+    return {"problem": problem, "solution": f"\boxed{{{answer}}}", "answer": answer, "problem_type": "Algebra",
+            "question_type": "math-word-problem", "problem_is_valid": "Yes", "solution_is_valid": "Yes",
+            "source": "olympiads", "synthetic": False}
+
+
+def _deepmath(question: str, answer: str) -> dict[str, Any]:
+    return {"question": question, "final_answer": answer, "difficulty": 2.0, "topic": "Mathematics -> Algebra",
+            "r1_solution_1": "a", "r1_solution_2": "b", "r1_solution_3": "c"}
+
+
+DEDUP_PLANTED: dict[str, dict[str, list[dict[str, Any]]]] = {
+    "numinamath_1_5": {"data/train-00000-of-00001.parquet": [
+        _numina("Sam has 3 pens and gets 2 more. How many pens?", "5"),            # exact dup of GSM8K train
+        _numina("What is the sum of the first 10 positive integers?", "55"),       # cross-experiment (DeepMath wins)
+        _numina(GARDEN.format(ask="Find").replace("?", "."), "42"),               # near dup of a MATH-500 problem
+        _numina("How many edges does a cube have?", "12"),                         # unique: kept
+    ]},
+    "deepmath_103k": {"data/train-00000-of-00001.parquet": [
+        _deepmath("  SAM has 3 pens and gets 2 more.   How many pens? ", "5"),     # normalized-exact dup of GSM8K
+        _deepmath("What is the sum of the first 10 positive integers?", "55"),
+        _deepmath("Lee owns 4 cats and 3 dogs. How many pets does Lee own?", "7"),  # semantic neighbour, judge: NO
+    ]},
+    "deepscaler_difficulty": {"Qwen2.5-Math-7B--deepscaler--difficulty.csv": [
+        {"": "3", "problem": "Each day Lee gets through 4 pages; after 3 days how many pages has Lee read?",
+         "ground_truth": "12", "solved_percentage": "50.0"},                      # paraphrase of GSM8K test: judge YES
+    ]},
+    "math500": {"test.jsonl": [
+        {"problem": GARDEN.format(ask="What is"), "solution": "...", "answer": "42", "subject": "Geometry",
+         "level": 2, "unique_id": "test/geometry/1.json"},
+    ]},
+}
+
+
+def write_dedup_fixtures(root: Path, datasets: list[str]) -> Path:
+    """One fixture directory per dataset (``root/<dataset id>/``) with the planted duplicates added."""
+    root = Path(root)
+    for ds_id in datasets:
+        if ds_id in ROWS:
+            write_fixture(ds_id, root / ds_id, DEDUP_PLANTED.get(ds_id))
     return root

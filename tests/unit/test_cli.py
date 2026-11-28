@@ -73,7 +73,7 @@ def test_validate_and_quotas(capsys):
     code, out, _ = run(capsys, "validate")
     assert code == 0 and out.startswith("OK:") and "ownership OPEN for 7" in out
     code, out, _ = run(capsys, "quotas", "--json")
-    assert code == 0 and json.loads(out)["aggregate"]["labelled_traces"] == 14000
+    assert code == 0 and json.loads(out)["aggregate"]["labelled_traces"] == 140000
 
 
 def test_plan_test_mode(capsys, tmp_path):

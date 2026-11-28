@@ -55,8 +55,18 @@ generation = [
 annotation = [
     "math-verify==0.9.0",
 ]
+# ---- Stage 3 global dedup. `dedup` (numpy) is installed and tested offline; `dedup-gpu` adds the in-process
+# ---- embedding backend for RunPod (pulls torch: install together with the `gpu` extra so torch stays pinned).
 dedup = [
-    "datatrove>=0.10.1,<0.11",
+    "numpy>=2.1,<3",
+    # Official MinHash backend (Apache-2.0). Its dedup package imports `regex` and `tokenizers` (both from its
+    # "processing" extra, which is otherwise far heavier); only these two are added. Used as a dependency, not vendored.
+    "datatrove==0.10.1",
+    "regex>=2024.11",
+    "tokenizers>=0.21,<0.24",
+]
+dedup-gpu = [
+    "sentence-transformers>=3,<6",
 ]
 probing = [
     "numpy>=2.1",

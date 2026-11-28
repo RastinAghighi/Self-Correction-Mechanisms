@@ -86,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
     from . import data_cli
 
     data_cli.register(sub, common)
+    from . import dedup_cli
+
+    dedup_cli.register(sub, common)
     return parser
 
 
@@ -270,8 +273,14 @@ def _cmd_dataset(reg: Registry, args) -> int:
     return data_cli.run(reg, args)
 
 
+def _cmd_dedup(reg: Registry, args) -> int:
+    from . import dedup_cli
+
+    return dedup_cli.run(reg, args)
+
+
 COMMANDS = {"list": _cmd_list, "show": _cmd_show, "validate": _cmd_validate, "quotas": _cmd_quotas,
-            "plan": _cmd_plan, "run": _cmd_run, "dataset": _cmd_dataset}
+            "plan": _cmd_plan, "run": _cmd_run, "dataset": _cmd_dataset, "dedup": _cmd_dedup}
 
 
 def _force_utf8_streams() -> None:

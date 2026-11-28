@@ -17,13 +17,33 @@ for all 14 datasets, bounded metered sampling, Math-Verify answer validation, el
 provisioning and the `selfcorr dataset` commands (Stage 2). 12 of 14 sources are validated on real samples;
 Big-Math (gated) and Reasoning Gym (platform) are blocked. See `docs/DATASET_VALIDATION_MATRIX.md`.
 
-**Collection targets** (`configs/experiments/collection_targets.yaml`, D-004/D-005/D-066): per experiment 1,000
-successful corrections, 500 uncorrected errors, 300 directly correct and 200 unsuccessful corrections (2,000
-traces, 80/10/10 group-disjoint splits) from an expandable 5,000-question pool; across seven experiments 7,000
-positive / 7,000 negative (11,200 / 1,400 / 1,400 train / validation / test) and 224 layer probes. Provisional
-learning-curve sizes (D-067): 100, 200, 400, 800, 1,200, 1,600.
+**Collection targets** (`configs/experiments/collection_targets.yaml`, D-004/D-005), per experiment:
 
-**Not implemented:** global deduplication, generation, annotation, activation extraction, probing,
+- 10,000 successful corrections, 5,000 uncorrected errors, 3,000 directly correct and 2,000 unsuccessful
+  corrections: 20,000 traces in 80/10/10 group-disjoint splits;
+- drawn from an expandable 50,000-question pool.
+
+Across seven experiments: 350,000 candidates, 70,000 positive / 70,000 negative traces (140,000 selected) and
+224 layer probes for P1 per extraction position (1,120 across P1-P5, D-074). Provisional learning-curve sizes (D-067): 500, 1,000, 2,000, 4,000, 8,000, 12,000 and 16,000.
+A reduced alternative at one tenth of these sizes is supported with `SELFCORR_COLLECTION_TARGETS=reduced`
+(`configs/experiments/targets/reduced.yaml`, D-066).
+
+**Stage 3 (global deduplication):** `selfcorr dataset prepare-all`, `selfcorr dedup run` (exact, MinHash,
+BGE-M3 semantic + OpenAI-compatible judge; checkpointed and resumable). Near-duplicate retrieval uses DataTrove's
+official MinHash (native backend kept for comparison, `docs/DEDUP_RETRIEVAL_EVALUATION.md`). Every retrieved
+candidate is judged; only exact normalized matches count as duplicates without the judge. Outputs include one cleaned dataset per discovery source,
+`selfcorr dedup publish` (shared storage / private Hub repo) and `selfcorr dedup fetch` for DTMs. Tested offline on
+bounded fixtures; RunPod commands (sequential GPU phases) in `docs/RUNPOD_DEDUP.md`. Thresholds and allocation
+policy are provisional (D-068). Only a complete run over all selected discovery and protected datasets is a final
+release (D-069): every registry-required dataset, a pinned and hash-verified embedder (D-073), and a pinned
+judge with a definite verdict for every candidate. Partial runs are infrastructure tests.
+
+**Planned analyses (not implemented):** five residual-stream probe tasks P1-P5 (D-074), giving 1,120 classifiers
+per extraction position. They are followed by custom SAEs on selected layers, SAE-latent probes, feature-level
+temporal and causal analyses, ablation, patching, restoration and conditional steering (D-075). Required evaluation
+principles are D-076..D-089.
+
+**Not implemented:** generation, annotation, activation extraction, probing,
 steering, optimization and evaluation. Running them fails explicitly with the roadmap stage that will provide them.
 Pilot and full research execution is **not operational**. See `docs/IMPLEMENTATION_ROADMAP.md`.
 

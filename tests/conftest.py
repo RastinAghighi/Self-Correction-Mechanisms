@@ -21,7 +21,7 @@ CONFIG_DIR = REPO_ROOT / "configs"
 def _offline_and_isolated(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
     for key, value in OFFLINE_ENV.items():
         monkeypatch.setenv(key, value)
-    for key in ("SELFCORR_ARTIFACT_ROOT", "SELFCORR_CONFIG_DIR", "HF_TOKEN"):
+    for key in ("SELFCORR_ARTIFACT_ROOT", "SELFCORR_CONFIG_DIR", "SELFCORR_COLLECTION_TARGETS", "HF_TOKEN"):
         monkeypatch.delenv(key, raising=False)
     if request.node.get_closest_marker("network") is not None:
         yield

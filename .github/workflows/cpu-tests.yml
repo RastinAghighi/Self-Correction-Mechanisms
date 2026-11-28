@@ -76,10 +76,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Install (test + data + verify extras)
+      - name: Install (test + data + verify + dedup extras)
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[test,data,verify]" -c constraints/cpu-test.txt
+          python -m pip install -e ".[test,data,verify,dedup]" -c constraints/cpu-test.txt
 
       # reasoning-gym pins pycosat==0.6.6 (source-only); it builds with gcc on Linux but not on stock Windows.
       - name: Install procedural extra (Linux only)
