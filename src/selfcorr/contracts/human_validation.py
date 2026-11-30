@@ -15,14 +15,19 @@ and adjudication (D-104, D-111 ... D-116).
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional, Union
 
 from pydantic import Field, JsonValue, field_validator, model_validator
 
 from .base import ContractModel, Record, register_record
 from .common import NonNegStrictInt, ProblemId, RecordProvenance, Sha256Hex, TraceId
 from .reasoning_source import SourceKind
+from .semantic_annotation import SemanticAnnotation
 from .trace_annotation import TraceAnnotation
+
+# Either a token-aligned trace annotation or a char-only semantic annotation (Stage 5C, D-119); discriminated by
+# schema_name, so Stage 5B records (always trace annotations) parse unchanged.
+AnyAnnotation = Annotated[Union[TraceAnnotation, SemanticAnnotation], Field(discriminator="schema_name")]
 
 ParticipantId = str
 SamplingPurpose = Literal["natural_distribution", "rare_event_enrichment", "active_development"]
@@ -259,7 +264,7 @@ class HumanAnnotationSubmission(Record):
     active_seconds: Optional[float] = Field(default=None, ge=0)
     interface: Literal["native_json", "label_studio"]
     comments: str = ""
-    annotation: TraceAnnotation
+    annotation: AnyAnnotation
     annotation_sha256: Sha256Hex
     provenance: RecordProvenance
 
@@ -328,13 +333,14 @@ class AdjudicationRecord(Record):
     schema_version: Literal[1] = 1
 
     adjudication_id: str = Field(pattern=r"^adj_[0-9a-f]{24}$")
-    trace_id: TraceId
+    trace_id: Optional[TraceId] = None               # natural / intervention trace ...
+    external_record_id: Optional[str] = None         # ... or external record (exactly one is set)
     plan_id: str
     submissions: list[SubmissionRef] = Field(min_length=2)
     disagreements: list[Disagreement] = []
     resolutions: list[Resolution] = []
     outcome: Literal["no_disagreement", "resolved", "partially_resolved", "unresolved"]
-    adjudicated_annotation: Optional[TraceAnnotation] = None
+    adjudicated_annotation: Optional[AnyAnnotation] = None
     adjudicators: list[str] = Field(min_length=1)
     rubric_version: str = Field(min_length=1)
     rubric_change_refs: list[str] = []
@@ -348,8 +354,14 @@ class AdjudicationRecord(Record):
     def _ts(cls, value: Optional[datetime]) -> Optional[datetime]:
         return _aware(value)
 
+    @property
+    def subject_id(self) -> str:
+        return self.trace_id or self.external_record_id  # type: ignore[return-value]
+
     @model_validator(mode="after")
     def _check(self) -> "AdjudicationRecord":
+        if (self.trace_id is None) == (self.external_record_id is None):
+            raise ValueError("an adjudication names exactly one subject: trace_id or external_record_id")
         dis = {d.disagreement_id for d in self.disagreements}
         res = {r.disagreement_id: r for r in self.resolutions}
         if len(res) != len(self.resolutions) or set(res) - dis:
@@ -367,7 +379,7 @@ class AdjudicationRecord(Record):
         if self.outcome == "partially_resolved" and ann is not None and ann.review_status != "disputed":
             raise ValueError("a partially resolved adjudication may only hold a 'disputed' annotation")
         if ann is not None:
-            if ann.trace_id != self.trace_id:
+            if ann.subject_id != self.subject_id:
                 raise ValueError("the adjudicated annotation belongs to another trace")
             if ann.annotation_id in {s.annotation_id for s in self.submissions}:
                 raise ValueError("the adjudicated annotation must be a new record, not an original submission")

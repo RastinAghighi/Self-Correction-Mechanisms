@@ -57,3 +57,19 @@ Bounded real-sample checks (`tests/realdata/test_external_annotation_samples.py`
 An ad-hoc scratch run on a 0.8 MB prefix of PRM800K `phase2_test` converted 132 records:
 - 1,379 steps after the first error stayed `unannotated` (never assumed valid or invalid);
 - 119 first-error labels mapped only as partial `step_invalid` / `first_labelled_error_segment`.
+
+## Stage 5C judge and statistics audit (2026-11-30)
+
+GitHub API metadata and raw files at the pinned commits; nothing executed, vendored or downloaded (no weights).
+
+| Resource | Revision | Licence | Output format actually implemented upstream | Use here |
+|---|---|---|---|---|
+| [RyanLiu112/GenPRM](https://github.com/RyanLiu112/GenPRM) | `a08da3f6b636be370e0d53f9bdbdc455cdece939` | MIT | `src/prm_evaluation/genprm_inference.py`: one call per step. `<analyze>` critique, optional `<verify>` Python block that the code **executes with `exec`**, `<output>` "**Judgement**: $\boxed{Yes\|No}". Reward = softmax P(Yes) over the Yes/No log-probs. Optional majority over several paths. | Parser `parse_genprm_steps` (labels from the boxed verdict; scores passed through). Code execution needs an isolated sandbox (D-017). Not vendored. |
+| [mukhal/thinkprm](https://github.com/mukhal/thinkprm) | `045b1aed5d72301690a8fc08e846c90b757672c8` | MIT | `prm/thinkprm.py`: one verification CoT with `Step N: … \boxed{correct\|incorrect}`, then a prefix score from P(" Yes") after "Is the solution correct?". **Steps after an incorrect step are padded with 0 (incorrect).** | Parser `parse_thinkprm` keeps unverdicted steps `unlabelled` (padding not reproduced). |
+| [UKPLab/aaai2026-spare-prm](https://github.com/UKPLab/aaai2026-spare-prm) | `d1076e02…` | Apache-2.0 | Released trained PRMs (step scores); the reference-guided annotation method is described in the paper, but its corpus is not released (Stage 5B). | `from_step_scores` (no labels without a reviewed threshold); SPARE-style reference-guided critique as a manual-exchange prompt family. |
+| [QwenLM/ProcessBench](https://github.com/QwenLM/ProcessBench) | `e8024636…` | none declared | Critique template; earliest wrong paragraph in `\boxed{}` (-1 none). | `parse_processbench_critique` (later steps unlabelled). Template not vendored. |
+| [jinulee-v/reasoningflow](https://github.com/jinulee-v/reasoningflow) | `4087f15e…` | none declared | LLM discourse-DAG pipeline. | Behaviour cues only (Stage 5B mapping); not runnable here. |
+| [aangelopoulos/ppi_py](https://github.com/aangelopoulos/ppi_py) | `3d1f0c668444907b39bd045cb9dd38e479ce7dd6` (PyPI `ppi-python` 0.2.3) | MIT | PPI estimators; requires numba, pandas, statsmodels, scikit-learn, gdown. | **Not added.** A minimal PPI mean estimator (`evaluation/stats.py::ppi_mean`) is implemented from the published method; population-level only. |
+
+Label Studio was reassessed for Stage 5C (`docs/HUMAN_ANNOTATION_GUIDE.md` §4). It was not installed; the offline
+page replaces it for the canonical workflow.

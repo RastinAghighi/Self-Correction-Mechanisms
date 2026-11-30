@@ -31,7 +31,7 @@ from ...errors import ConfigError, SchemaError
 from ...storage.ids import artifact_id, content_digest
 from ..alignment import ByteLevelAdapter
 from ..labels import error_resolutions
-from .tasks import ItemContext, TaskConfig, build_human_annotation, human_judge_ref
+from .tasks import AnyItem, TaskConfig, annotation_id_for_subject, build_human_annotation, human_judge_ref
 
 PANEL_ID = "adjudication-panel"
 
@@ -75,7 +75,7 @@ def match_events(a: TraceAnnotation, b: TraceAnnotation) -> dict[str, str]:
 def find_disagreements(subs: Sequence[HumanAnnotationSubmission]) -> list[dict]:
     if len(subs) < 2:
         raise ConfigError("disagreement detection needs at least two independent submissions")
-    if len({s.annotation.trace_id for s in subs}) != 1:
+    if len({s.annotation.subject_id for s in subs}) != 1:
         raise ConfigError("submissions concern different traces")
     out: list[dict] = []
 
@@ -125,13 +125,14 @@ def find_disagreements(subs: Sequence[HumanAnnotationSubmission]) -> list[dict]:
 def _derived_copy(ann: TraceAnnotation, *, judge: dict, review_status: str) -> TraceAnnotation:
     data = ann.to_dict()
     data.update(judge=judge, review_status=review_status,
-                annotation_id=annotation_id_for(ann.trace_id, judge["config_digest"]))
-    return TraceAnnotation.model_validate(data)
+                annotation_id=annotation_id_for_subject(ann.subject_id, judge["config_digest"])
+                if ann.schema_name == "semantic_annotation" else annotation_id_for(ann.trace_id, judge["config_digest"]))
+    return type(ann).model_validate(data)
 
 
 def adjudicate(subs: Sequence[HumanAnnotationSubmission], *, plan_id: str, resolutions: Sequence[Mapping[str, Any]],
                adjudicators: Sequence[str], completed_at: datetime, provenance: RecordProvenance,
-               item: ItemContext, config: TaskConfig, adjudicated_output: Optional[Mapping[str, Any]] = None,
+               item: AnyItem, config: TaskConfig, adjudicated_output: Optional[Mapping[str, Any]] = None,
                adopt_submission_id: Optional[str] = None, started_at: Optional[datetime] = None,
                active_seconds: Optional[float] = None, rubric_change_refs: Sequence[str] = (),
                adapter: Optional[ByteLevelAdapter] = None) -> AdjudicationRecord:
@@ -139,8 +140,9 @@ def adjudicate(subs: Sequence[HumanAnnotationSubmission], *, plan_id: str, resol
     schema, validated against the trace exactly like a human response) or a whole adopted submission
     (``adopt_submission_id``); with no disagreements and neither given, the first submission is adopted verbatim."""
     disagreements = find_disagreements(subs)
-    trace_id = subs[0].annotation.trace_id
-    adj_id = artifact_id("adjudication", {"plan_id": plan_id, "trace_id": trace_id,
+    subject = subs[0].annotation.subject_id
+    external = subs[0].annotation.schema_name == "semantic_annotation"
+    adj_id = artifact_id("adjudication", {"plan_id": plan_id, "trace_id": subject,
                                           "submissions": sorted(s.submission_id for s in subs)})
     res_by = {r["disagreement_id"]: r for r in resolutions}
     unresolved = {d["disagreement_id"] for d in disagreements
@@ -166,7 +168,8 @@ def adjudicate(subs: Sequence[HumanAnnotationSubmission], *, plan_id: str, resol
                 raise ConfigError(f"unknown submission {adopt_submission_id}")
             annotation = _derived_copy(src.annotation, judge=judge, review_status=review)  # type: ignore[arg-type]
     payload = {
-        "adjudication_id": adj_id, "trace_id": trace_id, "plan_id": plan_id,
+        "adjudication_id": adj_id, "trace_id": None if external else subject,
+        "external_record_id": subject if external else None, "plan_id": plan_id,
         "submissions": [{"submission_id": s.submission_id, "participant_id": s.participant_id,
                          "annotation_id": s.annotation.annotation_id, "annotation_sha256": s.annotation_sha256}
                         for s in subs],

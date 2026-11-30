@@ -2,7 +2,7 @@ schema_version: 1
 # Stage 5B human-validation configuration (docs/ANNOTATION_METHODOLOGY.md §7, docs/STAGE_05B_REPORT.md).
 # Every number here is a provisional PLANNING value, not a statistical sufficiency claim and not an acceptance
 # threshold (D-019 stays OPEN). Participants are pseudonymous (P01 ...); names never enter records.
-rubric_version: rubric-dev-v1                       # docs/ANNOTATION_RUBRIC_DEV.md (not yet human-validated)
+rubric_version: rubric-dev-v2                       # docs/rubrics/rubric-dev-v2.md (not yet human-validated)
 
 assignment:                                         # D-115; illustrative seven-participant allocation
   participants: 7

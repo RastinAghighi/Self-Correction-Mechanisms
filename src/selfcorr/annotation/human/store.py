@@ -60,7 +60,7 @@ class HumanAnnotationStore:
         a = self._by_assignment.get(sub.assignment_id)
         if a is None or sub.plan_id != self.plan.plan_id:
             raise SchemaError(f"submission {sub.submission_id} is not for an assignment of plan {self.plan.plan_id}")
-        if a.participant_id != sub.participant_id or a.item_id != sub.annotation.trace_id or a.purpose != sub.purpose:
+        if a.participant_id != sub.participant_id or a.item_id != sub.annotation.subject_id or a.purpose != sub.purpose:
             raise IndependenceError("a submission must come from the assigned participant for the assigned item")
         if any(s.assignment_id == sub.assignment_id for s in self.submissions()):
             raise SchemaError(f"assignment {sub.assignment_id} already has a submission; originals are never replaced")
@@ -70,7 +70,7 @@ class HumanAnnotationStore:
         return {a.participant_id for a in self.plan.assignments if a.item_id == item_id}
 
     def for_item(self, item_id: str) -> list[HumanAnnotationSubmission]:
-        return [s for s in self.submissions() if s.annotation.trace_id == item_id]
+        return [s for s in self.submissions() if s.annotation.subject_id == item_id]
 
     def complete(self, item_id: str) -> bool:
         return {s.participant_id for s in self.for_item(item_id)} >= self.assigned(item_id)
@@ -96,7 +96,7 @@ class HumanAnnotationStore:
         return list(_read(self.adjudications_path, AdjudicationRecord))
 
     def record_adjudication(self, adj: AdjudicationRecord) -> None:
-        subs = {s.submission_id: s for s in self.for_adjudication(adj.trace_id)}
+        subs = {s.submission_id: s for s in self.for_adjudication(adj.subject_id)}
         for ref in adj.submissions:
             s = subs.get(ref.submission_id)
             if s is None or s.annotation_sha256 != ref.annotation_sha256 or s.participant_id != ref.participant_id:

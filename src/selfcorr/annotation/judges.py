@@ -156,6 +156,33 @@ If you cannot annotate reliably, abstain. Respond with one JSON object only:
 {segments}
 """,
 }
+# Stage 5C experimental long-context templates (D-125). Development versions; not validated.
+PROMPT_TEMPLATES["selfcorr-annotation-window-dev-v1"] = (
+    PROMPT_TEMPLATES["selfcorr-annotation-dev-v1"].split("[Problem]")[0]
+    + """This request shows a WINDOW of the trace: {window_info}. Segment numbers are global. Events already
+annotated in earlier windows are listed under [Earlier events] with ids g1, g2, ...; refer to them by id in
+relations (e.g. a correction here that repairs an earlier error) instead of re-annotating them. Annotate only
+events whose evidence lies in this window. {global_info}
+[Problem]
+{problem}
+{reference_material}
+[Earlier events]
+{ledger}
+{global_view}
+[Reasoning trace window]
+{segments}
+""")
+PROMPT_TEMPLATES["selfcorr-annotation-global-dev-v1"] = (
+    PROMPT_TEMPLATES["selfcorr-annotation-dev-v1"].split("[Problem]")[0]
+    + """This is a GLOBAL pass over an outline of the complete trace: {window_info}. Each segment is shown at most
+{outline_chars} characters; omitted text is marked explicitly and must not be quoted. Propose the main events
+(errors, recognitions, attempts, outcomes) with relations. Proposals are checked against the full text later.
+[Problem]
+{problem}
+{reference_material}
+[Trace outline]
+{segments}
+""")
 _REFERENCE_BLOCK = ("Reference material is provided for orientation only. Alternative valid methods are correct and "
                     "must not be marked as errors; judge each step on its own validity.\n")
 

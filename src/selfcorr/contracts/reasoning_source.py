@@ -39,7 +39,26 @@ class InsertedSpan(ContractModel):
         return self
 
 
+class InsertedTokenSpan(ContractModel):
+    """Generated-token positions ``[token_start, token_end)`` that the intervention inserted, and their ids."""
+
+    token_start: NonNegStrictInt
+    token_end: PosStrictInt
+    token_ids: Optional[list[NonNegStrictInt]] = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "InsertedTokenSpan":
+        if self.token_end <= self.token_start:
+            raise ValueError("inserted token spans are non-empty")
+        if self.token_ids is not None and len(self.token_ids) != self.token_end - self.token_start:
+            raise ValueError("inserted token_ids must cover the token span exactly")
+        return self
+
+
 class InterventionProvenance(ContractModel):
+    """Minimum intervention metadata (docs/INTERVENTION_RECORD_FORMAT.md). Stage 5C added the token-level fields;
+    all are optional so Stage 5B records stay valid."""
+
     intervention_id: str = Field(min_length=1)
     condition: str = Field(min_length=1)            # e.g. "periodic_insertion", "entropy_gated_wait", "control"
     method: str = Field(min_length=1)
@@ -47,7 +66,19 @@ class InterventionProvenance(ContractModel):
     implementation_repo: Optional[str] = None
     implementation_revision: Optional[str] = None
     paired_natural_trace_id: Optional[TraceId] = None
-    inserted_spans: list[InsertedSpan] = []
+    inserted_spans: list[InsertedSpan] = []                 # generated-text characters
+    inserted_token_spans: list[InsertedTokenSpan] = []      # generated-token positions (+ ids when available)
+    generation_budget_tokens: Optional[PosStrictInt] = None
+    frequency: dict[str, JsonValue] = {}                    # e.g. {"every_n_tokens": 256} or {"entropy_threshold": 2.5}
+    model_id: Optional[str] = None
+    model_revision: Optional[str] = None
+    tokenizer_revision: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _check_spans(self) -> "InterventionProvenance":
+        if self.inserted_spans and self.inserted_token_spans and len(self.inserted_spans) != len(self.inserted_token_spans):
+            raise ValueError("character and token inserted spans must correspond one to one")
+        return self
 
 
 class ReasoningSource(ContractModel):

@@ -8,7 +8,7 @@ A positive example contains a demonstrable reasoning error that is later success
 may still be wrong because of a different error. This project is not about predicting final-answer correctness,
 detecting reconsideration words, or forcing longer traces.
 
-## Status: Stage 5B (annotation infrastructure; human validation not yet run)
+## Status: Stage 5C (annotation evaluation and readiness infrastructure; no human validation or judge run yet)
 
 Implemented: configuration registries (14 datasets, 5 models, 3 runtime profiles, 7 experiment slots, locked
 collection targets), validation, versioned data contracts for every artifact, stable ids, artifact path
@@ -55,7 +55,11 @@ quote-based evidence resolution with exact token alignment, judge interfaces (sc
 production judge), population and probe-label derivation (`docs/ANNOTATION_METHODOLOGY.md`). Stage 5B adds
 external-resource adapters (PRM800K, ProcessBench, ReasoningFlow), candidate screening, seeded sampling, human
 assignment, blind task export/import and adjudication (`docs/STAGE_05B_REPORT.md`). Judge evaluation and human
-validation runs (Stage 5C) are not done.
+validation runs are not done. Stage 5C adds char-level semantic annotation for external text, lifecycle roles and
+freeze manifests, an offline browser annotation tool, rubric versioning and calibration records, judge adapters
+and experimental architectures and long-context strategies, the evaluation and statistics framework,
+escalation, cost instrumentation and machine-readable readiness gates (`docs/STAGE_05C_REPORT.md`,
+`docs/JUDGE_EVALUATION.md`). Production annotation is blocked (`python scripts/annotation_readiness.py`).
 
 **Not implemented:** activation extraction, probing,
 steering, optimization and evaluation. Running them fails explicitly with the roadmap stage that will provide them.

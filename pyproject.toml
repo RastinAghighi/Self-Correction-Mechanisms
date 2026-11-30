@@ -106,9 +106,10 @@ packages = ["src/selfcorr"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "--strict-markers -m \"not network\""
+addopts = "--strict-markers -m \"not network and not browser\""
 markers = [
     "network: needs internet access; deselected by default and blocked by tests/conftest.py otherwise",
+    "browser: drives a locally installed Chrome/Edge headlessly; deselected by default (run with -m browser)",
 ]
 filterwarnings = [
     "error::DeprecationWarning:selfcorr.*",

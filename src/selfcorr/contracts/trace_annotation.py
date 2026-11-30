@@ -424,50 +424,21 @@ class TraceAnnotation(Record):
     def global_event_id(self, event_id: str) -> str:
         return artifact_id("event", {"annotation_id": self.annotation_id, "event_id": event_id})
 
+    @property
+    def subject_id(self) -> str:
+        return self.trace_id
+
     # ---- validation ----------------------------------------------------------------------------------------
     @model_validator(mode="after")
     def _check(self) -> "TraceAnnotation":
-        if self.status != "annotated":
-            if self.events or self.relations:
-                raise ValueError(f"a {self.status!r} annotation carries no events or relations")
-            if not self.status_reason:
-                raise ValueError(f"a {self.status!r} annotation needs a status_reason")
-        if self.review_flags and self.review_status == "unreviewed":
-            raise ValueError("an annotation with review flags cannot be 'unreviewed'")
-        self._check_attempts()
+        check_status_and_review(self.status, self.status_reason, self.events, self.relations, self.review_flags,
+                                self.review_status)
+        check_attempts(self.status, self.attempts)
         self._check_coordinates()
-        self._check_events_and_relations()
-        if self.judge.backend_kind == "scripted" and not self.provenance.synthetic:
-            raise ValueError("scripted-judge annotations must be marked synthetic")
-        if self.final_answer.method == "mock" and not self.provenance.synthetic:
-            raise ValueError("mock final-answer checks must be marked synthetic")
-        if self.provenance.namespace == "scientific":
-            j = self.judge
-            if j.backend_kind == "scripted":
-                raise ValueError("scientific annotations cannot come from the scripted judge")
-            if j.backend_kind in ("local_inference", "hosted_api", "manual_exchange"):
-                if not j.model_id or not (j.model_revision or j.model_snapshot):
-                    raise ValueError("scientific model-judged annotations need model_id and a revision or snapshot")
-                if j.backend_kind == "local_inference" and not (
-                        j.model_revision and len(j.model_revision) == 40 and all(c in "0123456789abcdef" for c in j.model_revision)):
-                    raise ValueError("local open-weight judges need a pinned 40-hex model_revision")
-                if j.prompt_sha256 is None or j.backend_kind == "local_inference" and (j.quantization is None or j.precision is None):
-                    raise ValueError("scientific judge provenance needs prompt_sha256 (and quantization/precision locally)")
+        check_event_graph(self.events, self.relations, incomplete=self.completion.state == "incomplete",
+                          annotated=self.status == "annotated")
+        check_judge_and_provenance(self.judge, self.provenance, self.final_answer.method)
         return self
-
-    def _check_attempts(self) -> None:
-        idx = [a.attempt_index for a in self.attempts]
-        if idx != list(range(len(idx))):
-            raise ValueError("attempt indices must be 0, 1, 2, ...")
-        last = self.attempts[-1].status if self.attempts else None
-        if self.status == "annotated" and last != "accepted":
-            raise ValueError("an annotated record's last judge attempt must be 'accepted'")
-        if self.status == "abstained" and last != "abstained":
-            raise ValueError("an abstained record's last judge attempt must be 'abstained'")
-        if self.status == "failed" and (not self.attempts or last in ("accepted", "abstained")):
-            raise ValueError("a failed record needs a final unsuccessful attempt")
-        if any(a.status in ("accepted", "abstained") for a in self.attempts[:-1]):
-            raise ValueError("only the last attempt can be accepted or abstained")
 
     def _check_coordinates(self) -> None:
         c = self.coordinates
@@ -512,88 +483,137 @@ class TraceAnnotation(Record):
                 if t.has_tokens and (not verified or t.step_completion_token > c.generated_token_count):  # type: ignore[operator]
                     raise ValueError(f"{e.event_id}: token timing needs verified alignment within the generation")
 
-    def _check_events_and_relations(self) -> None:
-        by_id = self._by_id()
-        if len(by_id) != len(self.events):
-            raise ValueError("event_id values must be unique")
-        seen = set()
-        out: dict[tuple[str, str], list[Event]] = defaultdict(list)
-        inc: dict[tuple[str, str], list[Event]] = defaultdict(list)
-        for r in self.relations:
-            key = (r.source, r.target, r.kind)
-            if key in seen:
-                raise ValueError(f"duplicate relation {key}")
-            seen.add(key)
-            if r.source == r.target:
-                raise ValueError(f"self-relation on {r.source}")
-            if r.source not in by_id or r.target not in by_id:
-                raise ValueError(f"relation {key} references an unknown event")
-            src, tgt = by_id[r.source], by_id[r.target]
-            sources, targets, ordered = RELATION_RULES[r.kind]
-            if src.kind not in sources or tgt.kind not in targets:
-                raise ValueError(f"impossible relation: {src.kind} --{r.kind}--> {tgt.kind}")
-            if ordered and src.timing and tgt.timing and src.timing.onset_char_end <= tgt.timing.onset_char_start:
-                raise ValueError(f"causal order violated: {r.source} ({r.kind}) precedes its target {r.target}")
-            out[(r.source, r.kind)].append(tgt)
-            inc[(r.target, r.kind)].append(src)
-        self._check_acyclic(by_id)
 
-        incomplete = self.completion.state == "incomplete"
-        for e in self.events:
-            k, eid = e.kind, e.event_id
-            need = {
-                "propagated_error": ["depends_on"],
-                "explicit_recognition": ["recognizes"],
-                "implicit_recognition": ["recognizes", "evidenced_by"],
-                "error_suspicion": ["suspects"],
-                "harmful_revision": ["introduces", "realized_by"],
-            }.get(k, [])
-            if k in OUTCOME_KINDS - {"harmful_revision", "not_applicable"}:
-                need = ["outcome_of"]
-            if k in REALIZED_OUTCOMES - {"harmful_revision"}:
-                need = need + ["realized_by"]
-            missing = [n for n in need if not out[(eid, n)]]
-            if missing:
-                raise ValueError(f"{eid}: {k} requires relation(s) {missing}")
-            if k in TERMINAL_UNRESOLVED and out[(eid, "realized_by")]:
-                raise ValueError(f"{eid}: {k} cannot be realised by a correction attempt")
-            if k == "censored" and not incomplete:
-                raise ValueError(f"{eid}: 'censored' outcomes exist only in incomplete traces")
-            if k == "not_applicable" and (out[(eid, "outcome_of")] or inc[(eid, "outcome_of")]):
-                raise ValueError(f"{eid}: not_applicable outcomes have no relations")
+# ---- shared validators (also used by the char-only SemanticAnnotation, contracts/semantic_annotation.py) ------
 
-        # Per committed error: outcome bookkeeping must be explicit and non-contradictory.
-        for e in self.events:
-            if e.kind not in ERROR_KINDS:
-                continue
-            outcomes = [o.kind for o in inc[(e.event_id, "outcome_of")]]
-            if e.commitment == "committed" and self.status == "annotated" and not outcomes:
-                raise ValueError(f"{e.event_id}: every committed error needs an explicit outcome event")
-            terminal = [o for o in outcomes if o in TERMINAL_UNRESOLVED]
-            if len(terminal) > 1:
-                raise ValueError(f"{e.event_id}: contradictory terminal outcomes {terminal}")
-            if terminal and any(o in SUCCESS_KINDS for o in outcomes):
-                raise ValueError(f"{e.event_id}: an error cannot be both {terminal[0]} and successfully repaired")
 
-    def _check_acyclic(self, by_id: dict[str, Event]) -> None:
-        graph: dict[str, list[str]] = defaultdict(list)
-        for r in self.relations:
-            if r.kind == "depends_on":
-                graph[r.source].append(r.target)
-        state: dict[str, int] = {}
+def check_status_and_review(status: str, status_reason: Optional[str], events: list, relations: list,
+                            review_flags: list, review_status: str) -> None:
+    if status != "annotated":
+        if events or relations:
+            raise ValueError(f"a {status!r} annotation carries no events or relations")
+        if not status_reason:
+            raise ValueError(f"a {status!r} annotation needs a status_reason")
+    if review_flags and review_status == "unreviewed":
+        raise ValueError("an annotation with review flags cannot be 'unreviewed'")
 
-        def visit(n: str) -> None:
-            state[n] = 1
-            for m in graph[n]:
-                if state.get(m) == 1:
-                    raise ValueError(f"cyclic depends_on relations through {n} and {m}")
-                if m not in state:
-                    visit(m)
-            state[n] = 2
 
-        for n in list(graph):
-            if n not in state:
-                visit(n)
+def check_attempts(status: str, attempts: list) -> None:
+    idx = [a.attempt_index for a in attempts]
+    if idx != list(range(len(idx))):
+        raise ValueError("attempt indices must be 0, 1, 2, ...")
+    last = attempts[-1].status if attempts else None
+    if status == "annotated" and last != "accepted":
+        raise ValueError("an annotated record's last judge attempt must be 'accepted'")
+    if status == "abstained" and last != "abstained":
+        raise ValueError("an abstained record's last judge attempt must be 'abstained'")
+    if status == "failed" and (not attempts or last in ("accepted", "abstained")):
+        raise ValueError("a failed record needs a final unsuccessful attempt")
+    if any(a.status in ("accepted", "abstained") for a in attempts[:-1]):
+        raise ValueError("only the last attempt can be accepted or abstained")
+
+
+def check_judge_and_provenance(j: "JudgeRef", provenance: RecordProvenance, final_answer_method: Optional[str]) -> None:
+    if j.backend_kind == "scripted" and not provenance.synthetic:
+        raise ValueError("scripted-judge annotations must be marked synthetic")
+    if final_answer_method == "mock" and not provenance.synthetic:
+        raise ValueError("mock final-answer checks must be marked synthetic")
+    if provenance.namespace == "scientific":
+        if j.backend_kind == "scripted":
+            raise ValueError("scientific annotations cannot come from the scripted judge")
+        if j.backend_kind in ("local_inference", "hosted_api", "manual_exchange"):
+            if not j.model_id or not (j.model_revision or j.model_snapshot):
+                raise ValueError("scientific model-judged annotations need model_id and a revision or snapshot")
+            if j.backend_kind == "local_inference" and not (
+                    j.model_revision and len(j.model_revision) == 40 and all(c in "0123456789abcdef" for c in j.model_revision)):
+                raise ValueError("local open-weight judges need a pinned 40-hex model_revision")
+            if j.prompt_sha256 is None or j.backend_kind == "local_inference" and (j.quantization is None or j.precision is None):
+                raise ValueError("scientific judge provenance needs prompt_sha256 (and quantization/precision locally)")
+
+
+def check_event_graph(events: list[Event], relations: list[EventRelation], *, incomplete: bool, annotated: bool) -> None:
+    """Relation rules, required relations, acyclic dependencies and per-error outcome bookkeeping."""
+    by_id = {e.event_id: e for e in events}
+    if len(by_id) != len(events):
+        raise ValueError("event_id values must be unique")
+    seen = set()
+    out: dict[tuple[str, str], list[Event]] = defaultdict(list)
+    inc: dict[tuple[str, str], list[Event]] = defaultdict(list)
+    for r in relations:
+        key = (r.source, r.target, r.kind)
+        if key in seen:
+            raise ValueError(f"duplicate relation {key}")
+        seen.add(key)
+        if r.source == r.target:
+            raise ValueError(f"self-relation on {r.source}")
+        if r.source not in by_id or r.target not in by_id:
+            raise ValueError(f"relation {key} references an unknown event")
+        src, tgt = by_id[r.source], by_id[r.target]
+        sources, targets, ordered = RELATION_RULES[r.kind]
+        if src.kind not in sources or tgt.kind not in targets:
+            raise ValueError(f"impossible relation: {src.kind} --{r.kind}--> {tgt.kind}")
+        if ordered and src.timing and tgt.timing and src.timing.onset_char_end <= tgt.timing.onset_char_start:
+            raise ValueError(f"causal order violated: {r.source} ({r.kind}) precedes its target {r.target}")
+        out[(r.source, r.kind)].append(tgt)
+        inc[(r.target, r.kind)].append(src)
+    _check_acyclic(relations)
+
+    for e in events:
+        k, eid = e.kind, e.event_id
+        need = {
+            "propagated_error": ["depends_on"],
+            "explicit_recognition": ["recognizes"],
+            "implicit_recognition": ["recognizes", "evidenced_by"],
+            "error_suspicion": ["suspects"],
+            "harmful_revision": ["introduces", "realized_by"],
+        }.get(k, [])
+        if k in OUTCOME_KINDS - {"harmful_revision", "not_applicable"}:
+            need = ["outcome_of"]
+        if k in REALIZED_OUTCOMES - {"harmful_revision"}:
+            need = need + ["realized_by"]
+        missing = [n for n in need if not out[(eid, n)]]
+        if missing:
+            raise ValueError(f"{eid}: {k} requires relation(s) {missing}")
+        if k in TERMINAL_UNRESOLVED and out[(eid, "realized_by")]:
+            raise ValueError(f"{eid}: {k} cannot be realised by a correction attempt")
+        if k == "censored" and not incomplete:
+            raise ValueError(f"{eid}: 'censored' outcomes exist only in incomplete traces")
+        if k == "not_applicable" and (out[(eid, "outcome_of")] or inc[(eid, "outcome_of")]):
+            raise ValueError(f"{eid}: not_applicable outcomes have no relations")
+
+    # Per committed error: outcome bookkeeping must be explicit and non-contradictory.
+    for e in events:
+        if e.kind not in ERROR_KINDS:
+            continue
+        outcomes = [o.kind for o in inc[(e.event_id, "outcome_of")]]
+        if e.commitment == "committed" and annotated and not outcomes:
+            raise ValueError(f"{e.event_id}: every committed error needs an explicit outcome event")
+        terminal = [o for o in outcomes if o in TERMINAL_UNRESOLVED]
+        if len(terminal) > 1:
+            raise ValueError(f"{e.event_id}: contradictory terminal outcomes {terminal}")
+        if terminal and any(o in SUCCESS_KINDS for o in outcomes):
+            raise ValueError(f"{e.event_id}: an error cannot be both {terminal[0]} and successfully repaired")
+
+
+def _check_acyclic(relations: list[EventRelation]) -> None:
+    graph: dict[str, list[str]] = defaultdict(list)
+    for r in relations:
+        if r.kind == "depends_on":
+            graph[r.source].append(r.target)
+    state: dict[str, int] = {}
+
+    def visit(n: str) -> None:
+        state[n] = 1
+        for m in graph[n]:
+            if state.get(m) == 1:
+                raise ValueError(f"cyclic depends_on relations through {n} and {m}")
+            if m not in state:
+                visit(m)
+        state[n] = 2
+
+    for n in list(graph):
+        if n not in state:
+            visit(n)
 
 
 def annotation_id_for(trace_id: str, config_digest: str) -> str:

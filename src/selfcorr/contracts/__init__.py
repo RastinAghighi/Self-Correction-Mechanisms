@@ -1,7 +1,9 @@
 """Versioned, validated data contracts for every persisted research artifact."""
 
 from .activation import ActivationRecord
+from .annotation_lifecycle import EvaluationPartition, FreezeManifest
 from .annotation import AnnotationRecord, CorrectionEvent, FinalAnswerCheck, JudgeProvenance, TextSpan
+from .calibration import CalibrationRound
 from .base import MIGRATIONS, RECORD_TYPES, Record, load_record, register_migration, register_record
 from .common import RecordProvenance, SamplingParams, StorageRef
 from .dataset_manifest import DatasetManifest, ShardEntry
@@ -20,6 +22,7 @@ from .probe import Normalization, ProbeRecord, Regularization
 from .probe_labels import ProbeLabelCandidate, ProbeLabelSet, TracePopulation
 from .problem import ProblemRecord
 from .reasoning_source import InterventionProvenance, ReasoningSource
+from .semantic_annotation import SemanticAnnotation
 from .trace import GenerationTrace
 from .trace_annotation import TraceAnnotation
 
@@ -27,6 +30,10 @@ __all__ = [
     "ActivationRecord",
     "AdjudicationRecord",
     "AssignmentPlan",
+    "CalibrationRound",
+    "EvaluationPartition",
+    "FreezeManifest",
+    "SemanticAnnotation",
     "CandidateScreening",
     "ExternalAnnotationRecord",
     "HumanAnnotationSubmission",

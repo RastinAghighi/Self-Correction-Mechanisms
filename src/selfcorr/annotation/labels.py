@@ -359,6 +359,9 @@ def derive_labels(ann: TraceAnnotation, config: LabelDerivationConfig, provenanc
                   group_id: Optional[str] = None, dataset_split: Optional[str] = None) -> ProbeLabelSet:
     """``group_id`` / ``dataset_split`` may be supplied (e.g. from the dedup release) when the trace lacks them;
     a value that conflicts with the annotation's is refused."""
+    if not isinstance(ann, TraceAnnotation):
+        raise LabelDerivationError("probe labels need a TraceAnnotation with original token coordinates; semantic "
+                                   "(char-only) annotations are never activation-eligible (D-119)")
     for name, given, own in (("group_id", group_id, ann.group_id), ("dataset_split", dataset_split, ann.dataset_split)):
         if given is not None and own is not None and given != own:
             raise LabelDerivationError(f"{ann.trace_id}: supplied {name} {given!r} conflicts with {own!r}")

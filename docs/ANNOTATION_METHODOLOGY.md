@@ -176,10 +176,12 @@ Trace-level labels are never broadcast to tokens. `trace_balanced_weights` gives
 
 ## 7. Judge and human validation plan (Batch D, D-104, D-105)
 
+**Stage 5C status (2026-11-30):** evaluation, calibration and readiness infrastructure implemented (D-119 … D-130; `docs/JUDGE_EVALUATION.md`, `docs/HUMAN_ANNOTATION_GUIDE.md`). Rubric `rubric-dev-v2` (`docs/rubrics/`). No judge has been run and no human annotation exists; all selections and thresholds remain OPEN.
+
 **Stage 5B status (2026-11-30): infrastructure implemented, validation not yet run.** External annotation
 adapters and role separation (D-110 … D-112), candidate screening (D-113), the three sampling purposes (D-114),
 assignment planning, blind tasks and independence (D-115), adjudication (D-116), the interface assessment
-(D-117) and intervention-trace provenance (D-118). The human-facing rubric is `docs/ANNOTATION_RUBRIC_DEV.md`
+(D-117) and intervention-trace provenance (D-118). The human-facing rubric is `docs/rubrics/rubric-dev-v1.md`
 (`rubric-dev-v1`, not human-validated). Configuration: `configs/annotation/human_validation.yaml`. Code:
 `annotation/external/`, `annotation/screening.py`, `annotation/sampling.py`, `annotation/sources.py`,
 `annotation/human/`. Metrics, acceptance criteria and judge selection remain Stage 5C.

@@ -26,7 +26,7 @@ committed or pushed.
 | Human workflow | `annotation/human/{assignment,tasks,store,adjudication,label_studio}.py`; `annotation/validation_config.py` |
 | Additive changes to existing files | `JudgeRef` accepts `backend_kind: human` with `annotator_id`; model-judge requirements are unchanged and existing records still validate. New id kinds in `storage/ids.py`; `LeakageError`, `IndependenceError`, `ExternalResourceUnavailable` in `errors.py`; contract exports |
 | Config | `configs/annotation/external_resources.yaml` (schema 2: separate data revision and licence, file pins, protected overlap, adapter status); `configs/annotation/human_validation.yaml` |
-| Docs | `ANNOTATION_RUBRIC_DEV.md`; this report; Stage 5B data audit in `ANNOTATION_UPSTREAM_AUDIT.md`; D-110 … D-118 in `RESEARCH_DECISIONS.md`; `ANNOTATION_METHODOLOGY.md` §7/§9; README status |
+| Docs | `ANNOTATION_RUBRIC_DEV.md` (moved to `docs/rubrics/rubric-dev-v1.md` in Stage 5C); this report; Stage 5B data audit in `ANNOTATION_UPSTREAM_AUDIT.md`; D-110 … D-118 in `RESEARCH_DECISIONS.md`; `ANNOTATION_METHODOLOGY.md` §7/§9; README status |
 | Tests | `tests/unit/test_{external_adapters,external_roles,screening_sampling,human_assignment,human_tasks_adjudication}.py`; `tests/end_to_end/test_stage5b_smoke.py`; `tests/realdata/test_external_annotation_samples.py` (network); fixtures `testing/external_fixtures.py` |
 
 Portability for the planned repository migration:

@@ -2,7 +2,7 @@ schema_version: 1
 # Stage 5A annotation configuration (docs/ANNOTATION_METHODOLOGY.md, methodology annotation-methodology-v1).
 # Pilot-dependent parameters are null on purpose: code refuses to run with them unset instead of inventing values.
 methodology_version: annotation-methodology-v1
-rubric_version: rubric-dev-v1                 # development rubric; human-verified version is Stage 5B work
+rubric_version: rubric-dev-v2                 # docs/rubrics/ (registry configs/annotation/rubrics.yaml); not human-validated
 prompt_template_id: selfcorr-annotation-dev-v1
 segmentation:
   method_id: paragraph-sentence-v1
