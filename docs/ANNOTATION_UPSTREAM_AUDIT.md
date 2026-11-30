@@ -26,3 +26,34 @@ Audited **2026-11-29**. Revisions and licences come from the public GitHub API (
 
 - External labels keep their original schemes and provenance. None is converted automatically into our labels, and no external trace counts toward natural DeepSeek quotas (`configs/annotation/external_resources.yaml`, D-106).
 - Adapters and downloads are Stage 5B work. Before any vendoring: D-030 must be decided, the upstream revision pinned and the licence/NOTICE retained. Unlicensed repositories (ProcessBench, TSA, ReasoningFlow) cannot be vendored without permission. Their *datasets* are hosted separately (e.g. `Qwen/ProcessBench` on the Hub), and their licences must be checked in Stage 5B.
+
+## Stage 5B data audit (2026-11-30)
+
+Method: Hub and GitHub metadata APIs, Git LFS pointer files and bounded HTTP range reads of the pinned files. Nothing
+was vendored and nothing was written into the repository. Data licences are recorded **separately** from code
+licences, because public accessibility does not grant permission to redistribute. Pins:
+`configs/annotation/external_resources.yaml` (schema 2).
+
+| Resource | Data location and revision read | Data licence | Format actually served (vs documentation) | Adapter |
+|---|---|---|---|---|
+| PRM800K | Git LFS objects in openai/prm800k `7ecc7947`: `phase1_{train,test}`, `phase2_{train,test}.jsonl` (7.9 MB, 0.8 MB, 456 MB, 12.2 MB; LFS sha256 pinned) | MIT (repository LICENSE); problems from MATH (MIT) | Matches the README. Real `give_up` rows can lack any reasoning path; these are reported as skipped, not dropped. | `prm800k-adapter-v1` / `prm800k-map-v1` |
+| ProcessBench | Hub `Qwen/ProcessBench` `3bdcd537` (`gsm8k/math/olympiadbench/omnimath.json`, 0.6–2.8 MB) | Apache-2.0 (dataset card); the code repository declares none | Matches the card: `id, generator, problem, steps, final_answer_correct, label` | `processbench-adapter-v1` / `processbench-map-v1` |
+| ReasoningFlow | Hub `jinulee-v/reasoningflow` `0b98f82b` (`data/train.jsonl` 115 MB, `data/test.jsonl` 0.9 MB) | Apache-2.0 (dataset card); the code repository declares none | **Differs from the card.** Nodes use `label` (card: `type`). Edges use `source_node_id`/`dest_node_id` (card: `src`/`dst`). Each row has `metadata.is_human_annotated`, `annotator`, `generator`, optional `correctness`. No step-validity labels. | `reasoningflow-adapter-v1` / `reasoningflow-map-v1` |
+| SPARE | None. The repository at `d1076e02` holds code only; the Hub lists two trained PRMs (`UKPLab/Qwen2.5-3b-spare-prm-math`, `UKPLab/Llama-3-8b-spare-prm-math`) and no dataset | n/a | n/a | **No adapter.** Kept as a reference-guided evaluation baseline. No replacement corpus generated. |
+
+Protected-evaluation overlap declared by source split (D-112):
+- PRM800K `*_test` → `math500` (its MATH test split is the MATH-500 source);
+- ProcessBench `gsm8k` → `gsm8k`, `math` → `math500`, `omnimath` → `omni_math`.
+
+The role policy excludes these groups by default. Problem-group matching is exact-normalized only; near-duplicate
+overlap needs the global dedup run.
+
+Bounded real-sample checks (`tests/realdata/test_external_annotation_samples.py`, network-marked) passed on
+2026-11-30:
+- ReasoningFlow test prefix: about 0.4 MB;
+- ProcessBench `gsm8k`: complete, 0.57 MB;
+- PRM800K `phase1_test` prefix: 0.3 MB.
+
+An ad-hoc scratch run on a 0.8 MB prefix of PRM800K `phase2_test` converted 132 records:
+- 1,379 steps after the first error stayed `unannotated` (never assumed valid or invalid);
+- 119 first-error labels mapped only as partial `step_invalid` / `first_labelled_error_segment`.

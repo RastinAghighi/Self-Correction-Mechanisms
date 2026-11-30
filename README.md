@@ -8,7 +8,7 @@ A positive example contains a demonstrable reasoning error that is later success
 may still be wrong because of a different error. This project is not about predicting final-answer correctness,
 detecting reconsideration words, or forcing longer traces.
 
-## Status: Stage 4 (lightweight models and reasoning generation)
+## Status: Stage 5B (annotation infrastructure; human validation not yet run)
 
 Implemented: configuration registries (14 datasets, 5 models, 3 runtime profiles, 7 experiment slots, locked
 collection targets), validation, versioned data contracts for every artifact, stable ids, artifact path
@@ -50,7 +50,14 @@ provenance; runs are sharded, checkpointed and resumable. Scripted synthetic rea
 categories. Install with `pip install -e .[models]`. Real-backend GPU validation is pending; see
 `docs/STAGE_04_REPORT.md`.
 
-**Not implemented:** annotation, activation extraction, probing,
+**Stage 5A/5B (annotation infrastructure):** versioned trace-annotation contracts, deterministic segmentation,
+quote-based evidence resolution with exact token alignment, judge interfaces (scripted and manual exchange; no
+production judge), population and probe-label derivation (`docs/ANNOTATION_METHODOLOGY.md`). Stage 5B adds
+external-resource adapters (PRM800K, ProcessBench, ReasoningFlow), candidate screening, seeded sampling, human
+assignment, blind task export/import and adjudication (`docs/STAGE_05B_REPORT.md`). Judge evaluation and human
+validation runs (Stage 5C) are not done.
+
+**Not implemented:** activation extraction, probing,
 steering, optimization and evaluation. Running them fails explicitly with the roadmap stage that will provide them.
 Pilot and full research execution is **not operational**. See `docs/IMPLEMENTATION_ROADMAP.md`.
 

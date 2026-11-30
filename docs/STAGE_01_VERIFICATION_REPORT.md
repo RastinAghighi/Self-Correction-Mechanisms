@@ -9,7 +9,7 @@ pushed. No research computation, model download or dataset download took place.
 |---|---|
 | `python --version` (bash PATH) | still the Microsoft Store stub ("Python was not found"): the shell predates the install |
 | `py -3.12 --version` | `py` not on this shell's PATH; `%LOCALAPPDATA%\Programs\Python\Launcher\py.exe -0` lists `-V:3.12 * Python 3.12 (64-bit)` |
-| Interpreter used | `C:\Users\rasti\AppData\Local\Programs\Python\Python312\python.exe`: **Python 3.12.10** (CPython, 64-bit) |
+| Interpreter used | Per-user python.org installation of **Python 3.12.10** (CPython, 64-bit, Windows 11); the `.venv` below was created from it |
 | `git --version` | 2.56.1.windows.1 |
 | Virtual environment | `.venv` in the repository (git-ignored, 41 MB), created with that interpreter; all commands used `.venv\Scripts\python.exe` / `.venv\Scripts\selfcorr.exe` directly (no activation, no execution-policy change) |
 | Install | `.venv/Scripts/python.exe -m pip install -e ".[test]" -c constraints/cpu-test.txt`: succeeded first time (12.7 s); **no dependency changes were needed** |

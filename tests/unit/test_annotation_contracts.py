@@ -191,5 +191,5 @@ def test_external_annotation_resources_never_count_toward_quotas(registry, repo_
     assert set(res) == {"prm800k", "processbench", "reasoningflow", "spare"}
     discovery = {d for d in registry.datasets}
     for name, r in res.items():
-        assert r["counts_toward_quotas"] is False and r["adapter"] == "deferred_stage_5b"
+        assert r["counts_toward_quotas"] is False and r["adapter"]["status"] in ("implemented", "unavailable")
         assert len(r["revision"]) == 40 and name not in discovery

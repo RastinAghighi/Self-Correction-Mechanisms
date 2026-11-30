@@ -174,7 +174,15 @@ Trace-level labels are never broadcast to tokens. `trace_balanced_weights` gives
   **Re-run 2026-11-30 with the corrected Stage 4 loader: PASSED.** 12/12 cases verified (ASCII math, Unicode, LaTeX, whitespace and leading newlines, each canonical and noncanonical, plus special tokens and a truncated multibyte tail), each also equal to the reference decoding. Vocabulary 128,256, no ordinary token outside the byte table, 256 added tokens, `<think>`=128013, `</think>`=128014. Files: `tokenizer.json` SHA-256 `b9c9eb63…`, `tokenizer_config.json` `8ac8c85f…` at `6a6f4aa4`; transformers 5.20.2, tokenizers 0.23.3. The network-marked test passed on the same files. An offline regression (`test_annotation_alignment.py`) shows that the `AutoTokenizer` pipeline is refused and the production loader passes on a Llama-3-style tokenizer directory.
 - Passing establishes alignment against the tokenizer files only. Separate, still unresolved GPU items: vLLM incremental detokenization parity (the stored `generated_text` comes from vLLM's detokenizer, and alignment abstains if it differs) and pretrained replay parity (D-090/D-043).
 
-## 7. Judge and human validation plan (Batch D, D-104, D-105; Stage 5B/5C, not implemented)
+## 7. Judge and human validation plan (Batch D, D-104, D-105)
+
+**Stage 5B status (2026-11-30): infrastructure implemented, validation not yet run.** External annotation
+adapters and role separation (D-110 … D-112), candidate screening (D-113), the three sampling purposes (D-114),
+assignment planning, blind tasks and independence (D-115), adjudication (D-116), the interface assessment
+(D-117) and intervention-trace provenance (D-118). The human-facing rubric is `docs/ANNOTATION_RUBRIC_DEV.md`
+(`rubric-dev-v1`, not human-validated). Configuration: `configs/annotation/human_validation.yaml`. Code:
+`annotation/external/`, `annotation/screening.py`, `annotation/sampling.py`, `annotation/sources.py`,
+`annotation/human/`. Metrics, acceptance criteria and judge selection remain Stage 5C.
 
 - **Human annotation:**
   - flexible budgets, provisionally around 200 assignments per researcher;
@@ -209,3 +217,5 @@ The scripted judge responses and the reasoning texts in the tests are hand-writt
 ## 9. Upstream resources
 
 See [`ANNOTATION_UPSTREAM_AUDIT.md`](ANNOTATION_UPSTREAM_AUDIT.md). No upstream code was reused. PRM800K, ReasoningFlow, ProcessBench and SPARE are external development/evaluation resources only (D-106).
+Stage 5B adapters keep their labels in `external_annotation` records with explicit, versioned mappings (D-110);
+SPARE has no released corpus and is a reference-guided baseline only. The data audit is in the same document.

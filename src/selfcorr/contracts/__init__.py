@@ -6,16 +6,33 @@ from .base import MIGRATIONS, RECORD_TYPES, Record, load_record, register_migrat
 from .common import RecordProvenance, SamplingParams, StorageRef
 from .dataset_manifest import DatasetManifest, ShardEntry
 from .evaluation import ComputeInfo, EvaluationRecord, SteeringSpec
+from .external_annotation import ExternalAnnotationRecord
+from .human_validation import (
+    AdjudicationRecord,
+    AssignmentPlan,
+    CandidateScreening,
+    HumanAnnotationSubmission,
+    SampleSet,
+)
 from .io import read_json_record, read_jsonl, read_jsonl_collect, write_json_record, write_jsonl
 from .manifest import GateEntry, GitState, ModelRef, RunManifest, StageEntry
 from .probe import Normalization, ProbeRecord, Regularization
 from .probe_labels import ProbeLabelCandidate, ProbeLabelSet, TracePopulation
 from .problem import ProblemRecord
+from .reasoning_source import InterventionProvenance, ReasoningSource
 from .trace import GenerationTrace
 from .trace_annotation import TraceAnnotation
 
 __all__ = [
     "ActivationRecord",
+    "AdjudicationRecord",
+    "AssignmentPlan",
+    "CandidateScreening",
+    "ExternalAnnotationRecord",
+    "HumanAnnotationSubmission",
+    "InterventionProvenance",
+    "ReasoningSource",
+    "SampleSet",
     "AnnotationRecord",
     "ComputeInfo",
     "CorrectionEvent",

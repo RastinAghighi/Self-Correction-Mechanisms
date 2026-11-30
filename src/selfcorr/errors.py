@@ -65,3 +65,16 @@ class StageNotImplementedError(SelfCorrError, NotImplementedError):
     """A pipeline stage that has not been implemented yet was requested."""
 
     exit_code = 4
+
+
+class LeakageError(SafetyGateError):
+    """Data would cross a protected boundary: problem groups shared between evaluation roles or sample purposes,
+    active-development items entering acceptance data, or external records entering natural collection quotas."""
+
+
+class IndependenceError(SafetyGateError):
+    """An annotator would see another annotator's (or the judge's) labels before submitting independently."""
+
+
+class ExternalResourceUnavailable(DataAccessError):
+    """An external annotation resource has no confirmed, accessible artifact for the requested use."""

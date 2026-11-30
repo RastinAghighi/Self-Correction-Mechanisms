@@ -340,6 +340,10 @@ class JudgeAttempt(ContractModel):
 
 
 class JudgeRef(ContractModel):
+    """Who produced the events. For ``backend_kind == "human"`` (Stage 5B) the model/serving fields do not apply
+    and stay unset; ``prompt_template_*`` then identify the human task template and ``annotator_id`` the
+    pseudonymous participant (or adjudication panel). Model judges keep every Stage 5A requirement."""
+
     backend_kind: Literal["scripted", "manual_exchange", "local_inference", "hosted_api", "human"]
     model_id: Optional[str] = None
     model_revision: Optional[str] = None      # open weights: 40-hex
@@ -347,15 +351,32 @@ class JudgeRef(ContractModel):
     quantization: Optional[str] = None
     precision: Optional[str] = None
     serving_backend: Optional[str] = None
-    context_window_tokens: PosStrictInt
-    max_output_tokens: PosStrictInt
+    context_window_tokens: Optional[PosStrictInt] = None
+    max_output_tokens: Optional[PosStrictInt] = None
     decoding: dict[str, JsonValue] = {}
-    token_counting: Literal["judge_tokenizer", "utf8_bytes_upper_bound"]
+    token_counting: Optional[Literal["judge_tokenizer", "utf8_bytes_upper_bound"]] = None
     prompt_template_id: str = Field(min_length=1)
     prompt_template_sha256: Sha256Hex
     prompt_sha256: Optional[Sha256Hex] = None
     strategy: Literal["full_trace", "contextual_segmented", "hybrid"]
     config_digest: Sha256Hex
+    annotator_id: Optional[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.:-]{1,64}$")]] = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "JudgeRef":
+        model_fields = (self.context_window_tokens, self.max_output_tokens, self.token_counting)
+        if self.backend_kind == "human":
+            if self.annotator_id is None:
+                raise ValueError("human annotations need a pseudonymous annotator_id")
+            if any(v is not None for v in model_fields) or self.model_id or self.model_revision or \
+                    self.model_snapshot or self.quantization or self.precision or self.serving_backend or self.decoding:
+                raise ValueError("human annotations carry no model, serving or decoding fields")
+        else:
+            if any(v is None for v in model_fields):
+                raise ValueError("model judges need context_window_tokens, max_output_tokens and token_counting")
+            if self.annotator_id is not None:
+                raise ValueError("annotator_id is only for human annotations")
+        return self
 
 
 @register_record
