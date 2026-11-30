@@ -1,0 +1,38 @@
+schema_version: 1
+# External annotation-development / evaluation resources (D-104). They are NOT discovery datasets: they never
+# count toward the natural DeepSeek collection quotas (D-005), their labels keep their original provenance and
+# are never converted automatically into our self-correction labels. Adapters and downloads: Stage 5B.
+# Revisions and licences audited 2026-11-29 (docs/ANNOTATION_UPSTREAM_AUDIT.md).
+resources:
+  prm800k:
+    role: annotation_development
+    repo: https://github.com/openai/prm800k
+    revision: 7ecc794703b2877f63226f2477a49b34f9b25163
+    code_license: MIT
+    label_scheme: step ratings -1/0/+1, supervised up to the first incorrect step
+    counts_toward_quotas: false
+    adapter: deferred_stage_5b
+  processbench:
+    role: annotation_evaluation
+    repo: https://github.com/QwenLM/ProcessBench
+    revision: e8024636bcabdf8bd514440551b531d3f90dd18b
+    code_license: none_declared
+    label_scheme: earliest erroneous paragraph index (-1 = none)
+    counts_toward_quotas: false
+    adapter: deferred_stage_5b
+  reasoningflow:
+    role: annotation_development
+    repo: https://github.com/jinulee-v/reasoningflow
+    revision: 4087f15ec1078a80b8fdc33a49200b2ef6b9f433
+    code_license: none_declared
+    label_scheme: discourse DAG (node and edge labels)
+    counts_toward_quotas: false
+    adapter: deferred_stage_5b
+  spare:
+    role: annotation_development
+    repo: https://github.com/UKPLab/aaai2026-spare-prm
+    revision: d1076e02de3a326bca2a2c3dc92c8821c078175b
+    code_license: Apache-2.0
+    label_scheme: reference-aligned binary step labels with error categories
+    counts_toward_quotas: false
+    adapter: deferred_stage_5b

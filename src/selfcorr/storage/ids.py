@@ -33,6 +33,7 @@ ID_PREFIXES: dict[str, str] = {
     "evaluation": "eval",
     "split_manifest": "split",
     "extraction_config": "xcfg",
+    "label_set": "plset",
 }
 _ID_RE = re.compile(r"^(?P<prefix>[a-z]+)_(?P<digest>[0-9a-f]{%d})$" % ID_HEX_LENGTH)
 RUN_ID_RE = re.compile(r"^run_[0-9]{8}T[0-9]{6}Z_[0-9a-f]{8}_[0-9a-f]{6}$")

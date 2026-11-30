@@ -9,8 +9,10 @@ from .evaluation import ComputeInfo, EvaluationRecord, SteeringSpec
 from .io import read_json_record, read_jsonl, read_jsonl_collect, write_json_record, write_jsonl
 from .manifest import GateEntry, GitState, ModelRef, RunManifest, StageEntry
 from .probe import Normalization, ProbeRecord, Regularization
+from .probe_labels import ProbeLabelCandidate, ProbeLabelSet, TracePopulation
 from .problem import ProblemRecord
 from .trace import GenerationTrace
+from .trace_annotation import TraceAnnotation
 
 __all__ = [
     "ActivationRecord",
@@ -28,6 +30,8 @@ __all__ = [
     "MIGRATIONS",
     "ModelRef",
     "Normalization",
+    "ProbeLabelCandidate",
+    "ProbeLabelSet",
     "ProbeRecord",
     "ProblemRecord",
     "RECORD_TYPES",
@@ -40,6 +44,8 @@ __all__ = [
     "SteeringSpec",
     "StorageRef",
     "TextSpan",
+    "TraceAnnotation",
+    "TracePopulation",
     "load_record",
     "read_json_record",
     "read_jsonl",
