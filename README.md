@@ -8,7 +8,7 @@ A positive example contains a demonstrable reasoning error that is later success
 may still be wrong because of a different error. This project is not about predicting final-answer correctness,
 detecting reconsideration words, or forcing longer traces.
 
-## Status: Stage 2 (dataset integration)
+## Status: Stage 4 (lightweight models and reasoning generation)
 
 Implemented: configuration registries (14 datasets, 5 models, 3 runtime profiles, 7 experiment slots, locked
 collection targets), validation, versioned data contracts for every artifact, stable ids, artifact path
@@ -43,7 +43,14 @@ per extraction position. They are followed by custom SAEs on selected layers, SA
 temporal and causal analyses, ablation, patching, restoration and conditional steering (D-075). Required evaluation
 principles are D-076..D-089.
 
-**Not implemented:** generation, annotation, activation extraction, probing,
+**Stage 4 (generation):** `selfcorr generate plan|smoke|fixtures|run|status|inspect|validate-tokenizer`. It
+uses real tiny Hugging Face Llama models (4 and 32 layers, random weights, CPU) and HF Transformers and vLLM
+backends (vLLM tested only against an API contract stub). Traces keep exact prompt and output token ids and full
+provenance; runs are sharded, checkpointed and resumable. Scripted synthetic reasoning fixtures cover 11
+categories. Install with `pip install -e .[models]`. Real-backend GPU validation is pending; see
+`docs/STAGE_04_REPORT.md`.
+
+**Not implemented:** annotation, activation extraction, probing,
 steering, optimization and evaluation. Running them fails explicitly with the roadmap stage that will provide them.
 Pilot and full research execution is **not operational**. See `docs/IMPLEMENTATION_ROADMAP.md`.
 

@@ -23,6 +23,7 @@ from pydantic import (
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$", max_length=64)]
 Hex40 = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{40}$")]
+Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 HubRepoId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$")]
 
 DatasetRole = Literal["discovery", "discovery_backup", "classifier_eval", "steering_eval"]
@@ -345,6 +346,8 @@ class ModelConfig(StrictModel):
     generation_defaults: Optional[SamplingDefaults] = None
     chat_template: Optional[ChatTemplateInfo] = None
     special_tokens: Optional[dict[str, Union[int, str]]] = None
+    # SHA-256 of the tokenizer files at ``tokenizer_revision``; checked by ``load_research_tokenizer`` when set.
+    tokenizer_files_sha256: Optional[dict[str, Sha256Hex]] = None
     notes: list[str] = []
 
     @model_validator(mode="after")

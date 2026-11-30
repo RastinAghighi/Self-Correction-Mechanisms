@@ -17,10 +17,10 @@ architecture:
   intermediate_size: 128
   num_attention_heads: 4
   num_key_value_heads: 2
-  vocab_size: 256
+  vocab_size: 264               # byte-level tiny tokenizer: 256 bytes + 7 added tokens (selfcorr.generation.models)
   max_position_embeddings: 512
 architecture_verified: false
-architecture_source: "Design target for roadmap stage 3. Not instantiated in Stage 1 (torch/transformers are not core dependencies)."
+architecture_source: "Instantiated locally as transformers.LlamaForCausalLM (Stage 4, selfcorr.generation.models.build_tiny_model)."
 parameters: null
 precision: fp32
 generation_defaults:

@@ -92,9 +92,21 @@ def test_missing_fields_are_reported():
 
 def test_newer_schema_version_is_refused():
     data = b.make_trace().to_dict()
-    data["schema_version"] = 2
-    with pytest.raises(SchemaVersionError, match="newer than the supported version 1"):
+    data["schema_version"] = 3
+    with pytest.raises(SchemaVersionError, match="newer than the supported version 2"):
         load_record(data)
+
+
+def test_v1_traces_migrate_to_v2():
+    data = b.make_trace().to_dict()
+    v1 = {k: v for k, v in data.items() if k not in (
+        "experiment_id", "dataset_id", "dataset_revision", "dataset_split", "duplicate_group_id",
+        "prompt_template_sha256", "prompt_text", "effective_sampling", "effective_seed", "seed_scope", "device",
+        "batch_size", "max_context_tokens", "eos_emitted", "stop_reason", "library_versions", "synthetic_fixture_id")}
+    v1["schema_version"] = 1
+    migrated = load_record(v1)
+    assert migrated.schema_version == 2 and migrated.eos_emitted is True and migrated.effective_seed is None
+    assert migrated.full_token_ids == data["prompt_token_ids"] + data["generated_token_ids"]
 
 
 @pytest.mark.parametrize("version", ["1", True, 0, -1, None, 1.0])
@@ -251,11 +263,22 @@ def test_prompt_token_ids_must_be_exact_non_negative_integers(ids):
 def test_scripted_traces_are_synthetic_and_scientific_traces_are_pinned():
     with pytest.raises(ValidationError, match="scripted_fixture traces must be marked synthetic"):
         b.make_trace(provenance=b.provenance(synthetic=False))
+    source = dict(dataset_id="deepmath_103k", dataset_revision="2" * 40, dataset_split="train",
+                  duplicate_group_id="dg_0123456789abcdef", effective_seed=7, prompt_template_sha256="3" * 64,
+                  device="cuda:0")
     with pytest.raises(ValidationError, match="pinned 40-hex revisions"):
-        b.make_trace(backend="vllm", precision="bf16", provenance=b.scientific_provenance())
+        b.make_trace(backend="vllm", precision="bf16", provenance=b.scientific_provenance(), **source)
+    with pytest.raises(ValidationError, match="scientific traces require"):  # source data and seed provenance
+        b.make_trace(backend="vllm", precision="bf16", model_revision="1" * 40, tokenizer_revision="1" * 40,
+                     provenance=b.scientific_provenance())
+    with pytest.raises(ValidationError, match="research split"):
+        b.make_trace(backend="vllm", precision="bf16", model_revision="1" * 40, tokenizer_revision="1" * 40,
+                     provenance=b.scientific_provenance(), **{**source, "dataset_split": "unassigned"})
     pinned = b.make_trace(backend="vllm", precision="bf16", model_revision="1" * 40, tokenizer_revision="1" * 40,
-                          provenance=b.scientific_provenance())
+                          provenance=b.scientific_provenance(), **source)
     assert pinned.provenance.namespace == "scientific"
+    with pytest.raises(ValidationError, match="eos_emitted"):
+        b.make_trace(eos_emitted=False)
 
 
 # -- annotations --------------------------------------------------------------------------------------------------

@@ -19,7 +19,7 @@ annotation_backend: mock
 generation_backend: scripted_fixture
 resource_limits:
   max_questions_per_dataset: 8
-  max_new_tokens: 64
+  max_new_tokens: 128             # fits every scripted fixture except the deliberate truncation fixture
   max_prompt_tokens: 256
   max_wall_clock_hours: 0.25
   max_gpu_hours: 0

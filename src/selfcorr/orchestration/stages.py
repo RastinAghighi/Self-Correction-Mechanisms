@@ -41,7 +41,10 @@ PIPELINE: tuple[StageSpec, ...] = (
     # Stage 3 global deduplication gate has cleared, so this stage stays unimplemented until that gate exists.
     StageSpec("load_problems", "Load dedup-cleared problems prepared by `selfcorr dataset prepare`", 2, False),
     StageSpec("deduplicate", "Global deduplication with protected-evaluation precedence; assign groups", 2, False),
-    StageSpec("generate_traces", "Sample reasoning traces and store exact token ids", 4, False),
+    # Implemented as the standalone `selfcorr generate` command group (Stage 4). It joins this integrated pipeline
+    # once load_problems/annotation exist; until then `selfcorr run` stops explicitly before it.
+    StageSpec("generate_traces", "Sample reasoning traces and store exact token ids (use `selfcorr generate`)", 4,
+              False),
     StageSpec("annotate_traces", "Judge intermediate errors/corrections; verify final answers", 4, False),
     StageSpec("select_and_split", "Select labelled traces to quotas; group-disjoint 80/10/10 split", 4, False),
     StageSpec("extract_activations", "Replay exact tokens and store per-layer activations", 5, False),

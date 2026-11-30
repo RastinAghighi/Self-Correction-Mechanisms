@@ -113,6 +113,8 @@ def trace_dict(**overrides: Any) -> dict:
         "provenance": provenance(),
     }
     data.update(overrides)
+    if "eos_emitted" not in overrides:  # keep the EOS flag consistent with the termination unless testing it
+        data["eos_emitted"] = data.get("termination") == "eos"
     if "trace_id" not in overrides:
         sampling = data["sampling"] if isinstance(data["sampling"], dict) else {}
         data["trace_id"] = trace_id(data["problem_id"], data["model_revision"], data["prompt_template_id"],

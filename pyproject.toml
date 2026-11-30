@@ -41,13 +41,21 @@ verify = [
 ]
 # ---- Everything below is NOT installed or exercised yet. Bounds are candidates from the Stage 1 audit
 # ---- (docs/UPSTREAM_CODE_AUDIT.md). Each extra must be validated in the stage that first uses it.
+# ---- Stage 4 model extras. `models` is the tested CPU set (tiny Llama tests, HF generation); it is NOT part of the
+# ---- minimal CPU test environment. torch 2.14.0 and transformers 5.20.2 satisfy vLLM 0.33.0's pins
+# ---- (torch==2.14.0, transformers>=5.16.1,<5.21). On Linux CPU-only machines install torch from
+# ---- https://download.pytorch.org/whl/cpu first; Windows needs the Microsoft VC++ 2015-2022 runtime.
+models = [
+    "torch==2.14.0",
+    "transformers==5.20.2",
+]
 gpu = [
     # vLLM 0.33.0 / 0.34.0 both pin torch==2.14.0 (PyPI metadata, checked 2026-11-26). Keep one torch for both
     # generation and activation extraction so token replay runs under one numerical stack.
     "torch==2.14.0",
-    "transformers>=5.16.1,<5.21",
+    "transformers==5.20.2",
     "accelerate>=1.14,<2",
-    "safetensors>=0.6",
+    "safetensors>=0.8",
 ]
 generation = [
     "vllm==0.33.0",

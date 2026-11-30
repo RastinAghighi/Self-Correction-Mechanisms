@@ -89,6 +89,9 @@ def build_parser() -> argparse.ArgumentParser:
     from . import dedup_cli
 
     dedup_cli.register(sub, common)
+    from . import generate_cli
+
+    generate_cli.register(sub, common)
     return parser
 
 
@@ -279,8 +282,15 @@ def _cmd_dedup(reg: Registry, args) -> int:
     return dedup_cli.run(reg, args)
 
 
+def _cmd_generate(reg: Registry, args) -> int:
+    from . import generate_cli
+
+    return generate_cli.run(reg, args)
+
+
 COMMANDS = {"list": _cmd_list, "show": _cmd_show, "validate": _cmd_validate, "quotas": _cmd_quotas,
-            "plan": _cmd_plan, "run": _cmd_run, "dataset": _cmd_dataset, "dedup": _cmd_dedup}
+            "plan": _cmd_plan, "run": _cmd_run, "dataset": _cmd_dataset, "dedup": _cmd_dedup,
+            "generate": _cmd_generate}
 
 
 def _force_utf8_streams() -> None:
